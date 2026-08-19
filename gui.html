@@ -1,0 +1,1750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DUNGEON//ZERO HUD & Modals</title>
+<style>
+  /* =======================================
+     1. GLOBAL STYLES & FONTS
+     ======================================= */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  :root {
+    --ui-size: 60px;       
+    --rect-width: 180px;   
+    
+    --global-font: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    --global-text: #ffffff;
+
+    --panel-bg: rgba(45, 48, 58, 0.95);
+    --border-heavy: #0f0f14; 
+    --border-width: 3px;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    --green: #4ade80;
+    --blue: #60a5fa;
+    --body-bg: #2a2c33;
+    --topbar-bg: #373a45;
+  }
+
+  /* Light mode theme variables */
+  body.light-mode {
+    --global-text: #1f2937;
+    --panel-bg: rgba(243, 244, 246, 0.98);
+    --border-heavy: #9ca3af;
+    --border-width: 2px;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+    --body-bg: #f8fafc;
+    --topbar-bg: #e2e8f0;
+  }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: var(--global-font);
+    color: var(--global-text);
+    background: var(--body-bg); 
+    user-select: none;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+
+  .canvas { position: relative; width: 100vw; height: 100vh; min-width: 1300px; min-height: 800px; }
+
+  /* =======================================
+     2. BUTTONS & HARSH GRADIENTS
+     ======================================= */
+  .gradient-box {
+    background: linear-gradient(
+      to top, 
+      var(--base-color) 0%, 
+      var(--base-color) 48%, 
+      color-mix(in srgb, var(--base-color), white 15%) 52%, 
+      color-mix(in srgb, var(--base-color), white 15%) 100%
+    );
+    border: var(--border-width) solid var(--border-heavy);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: filter 0.2s ease, transform 0.2s ease;
+  }
+  
+  .gradient-box:hover {
+    filter: brightness(0.85);
+  }
+
+  .slot {
+    background: rgba(0, 0, 0, 0.35);
+    border: 2px solid var(--border-heavy);
+    border-radius: 8px;
+    box-shadow: inset 0 3px 6px rgba(0,0,0,0.5);
+    display: flex; justify-content: center; align-items: center;
+    font-size: 10px; color: rgba(255,255,255,0.4); font-weight: bold; text-transform: uppercase;
+  }
+  body.light-mode .slot {
+    background: rgba(0, 0, 0, 0.08);
+    color: rgba(0, 0, 0, 0.5);
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+  }
+
+  /* =======================================
+     3. HUD ELEMENTS
+     ======================================= */
+  .topbar {
+    position: absolute; top: 22px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px; padding: 5px 8px;
+    background: var(--topbar-bg); border: var(--border-width) solid var(--border-heavy);
+    border-radius: 16px; box-shadow: var(--shadow);
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+
+  .top-item {
+    --base-color: #6366f1;
+    width: var(--rect-width); height: var(--ui-size); 
+    display: flex; align-items: center; gap: 10px; padding: 0 12px;
+    border-radius: 14px; font-size: 12px; white-space: nowrap;
+  }
+  
+  .top-item.square-box {
+    width: var(--ui-size);
+    padding: 0;
+    justify-content: center;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .top-item.interactive:hover {
+    transform: translateY(-2px);
+    filter: brightness(0.85);
+  }
+  .player-mini { width: 30px; height: 30px; border-radius: 50%; background: #d6d3ca; border: 2px solid rgba(255,255,255,0.6); flex-shrink: 0; }
+  body.light-mode .player-mini { border-color: rgba(0,0,0,0.3); }
+  
+  .party-faces {
+    display: flex; gap: 4px; align-items: center;
+  }
+  .party-member-mini {
+    width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.2); border: 1.5px solid rgba(255,255,255,0.6); flex-shrink: 0;
+  }
+  body.light-mode .party-member-mini { background: rgba(0,0,0,0.15); border-color: rgba(0,0,0,0.4); }
+
+  .label { font-size: 9px; text-transform: uppercase; letter-spacing: .12em; opacity: 0.8; }
+  .value { font-weight: 700; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); font-size: 14px; }
+  body.light-mode .value { text-shadow: none; }
+
+  .left-menu {
+    position: absolute; left: 30px; top: 50%; transform: translateY(-50%);
+    width: 135px; display: grid; grid-template-columns: repeat(2, var(--ui-size)); gap: 12px;
+  }
+  .menu-button {
+    width: var(--ui-size); height: var(--ui-size); border-radius: 14px; 
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    color: var(--global-text);
+  }
+  .menu-button:hover { transform: translateY(-4px); }
+  .placeholder-icon { width: 24px; height: 24px; border-radius: 6px; border: 2px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.15); }
+  body.light-mode .placeholder-icon { border-color: rgba(0, 0, 0, 0.4); background: rgba(0, 0, 0, 0.1); }
+  .menu-button span { font-size: 9px; font-weight: 800; letter-spacing: .03em; text-shadow: 1px 1px 2px rgba(0,0,0,0.8); }
+  body.light-mode .menu-button span { text-shadow: none; }
+
+  .resources {
+    position: absolute; right: 30px; top: 50%; transform: translateY(-50%);
+    width: var(--rect-width); display: flex; flex-direction: column; gap: 10px;
+  }
+  .resource-value {
+    width: var(--rect-width); height: var(--ui-size); 
+    padding: 0 12px; border-radius: 14px;
+    display: flex; align-items: center; 
+  }
+  .resource-value:hover { transform: translateX(-4px); }
+  .resource-left { display: flex; align-items: center; gap: 10px; }
+  .resource-icon { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.6); background: rgba(255,255,255,0.2); flex-shrink: 0; }
+  body.light-mode .resource-icon { border-color: rgba(0,0,0,0.4); background: rgba(0,0,0,0.1); }
+  .resource-number { font-size: 14px; font-weight: 800; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); }
+  body.light-mode .resource-number { text-shadow: none; }
+
+  .c-profile { --base-color: #3b82f6; } 
+  .c-settings { --base-color: #a855f7; } 
+  .c-shop { --base-color: #fbbf24; } 
+  .c-pets { --base-color: #10b981; } 
+  .c-rebirth { --base-color: #f43f5e; } 
+  .c-cosmetics { --base-color: #06b6d4; } 
+  .c-coins { --base-color: #f59e0b; }
+  .c-gems { --base-color: #ec4899; }
+  .c-social { --base-color: #3b82f6; }
+  .c-backpack { --base-color: #10b981; }
+  .c-loadout { --base-color: #8b5cf6; }
+
+  .bottom-hud {
+    position: absolute; left: 50%; bottom: 27px; transform: translateX(-50%);
+    width: min(520px, 48vw); display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .bars { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+  .bar {
+    height: 15px; position: relative; overflow: hidden; border-radius: 8px;
+    background: rgba(0,0,0,0.5); border: 2px solid var(--border-heavy); box-shadow: var(--shadow);
+  }
+  body.light-mode .bar { background: rgba(0,0,0,0.15); }
+  .fill { height: 100%; border-radius: inherit; }
+  .health .fill { background: var(--green); width: 78%; }
+  .mana .fill { background: var(--blue); width: 61%; }
+  .bar-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; text-shadow: 1px 1px 2px black; color: #fff; }
+  body.light-mode .bar-text { text-shadow: none; color: #111; }
+
+  .bottom-abilities-bar {
+    display: flex; gap: 10px; align-items: center; justify-content: center;
+  }
+  .bottom-ability-slot {
+    width: 44px; height: 44px; border-color: #60a5fa; background: rgba(96,165,250,0.15);
+  }
+
+  /* =======================================
+     4. CENTER MODALS & SUCK-OUT ANIMATION
+     ======================================= */
+  .center-modals {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    display: flex; gap: 24px; height: 65vh; max-height: 560px;
+    pointer-events: none;
+  }
+  
+  .panel-window {
+    display: none; 
+    background: var(--panel-bg); border: var(--border-width) solid var(--border-heavy);
+    border-radius: 16px; box-shadow: var(--shadow); padding: 20px;
+    flex-direction: column; gap: 14px; position: relative;
+    pointer-events: auto;
+    transform-origin: right center;
+    animation: suckOut 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+
+  @keyframes suckOut {
+    0% {
+      transform: translate(450px, 0) scale(0.05);
+      opacity: 0;
+      filter: brightness(3);
+    }
+    100% {
+      transform: translate(0, 0) scale(1);
+      opacity: 1;
+      filter: brightness(1);
+    }
+  }
+
+  .panel-header { font-size: 18px; font-weight: 800; border-bottom: 2px solid rgba(255,255,255,0.1); padding-bottom: 10px; color: #fbbf24; text-shadow: 1px 1px 2px #000; text-transform: uppercase; }
+  body.light-mode .panel-header { border-bottom-color: rgba(0,0,0,0.15); text-shadow: none; color: #d97706; }
+
+  .panel-close-x {
+    position: absolute; top: 15px; right: 18px;
+    font-size: 18px; font-weight: 900; color: var(--global-text);
+    cursor: pointer; text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+    transition: transform 0.1s ease, color 0.1s ease;
+  }
+  body.light-mode .panel-close-x { text-shadow: none; }
+  .panel-close-x:hover {
+    transform: scale(1.2);
+    color: #ef4444;
+  }
+
+  /* --- PROFILE PANEL STYLING --- */
+  .profile-panel { width: 440px; }
+  .profile-content { display: flex; flex-direction: column; gap: 15px; flex: 1; overflow-y: auto; }
+  .profile-user-card {
+    display: flex; align-items: center; gap: 15px; background: rgba(0,0,0,0.3); padding: 12px; border-radius: 12px; border: 2px solid var(--border-heavy);
+  }
+  body.light-mode .profile-user-card { background: rgba(0,0,0,0.04); }
+  .profile-avatar-large { width: 55px; height: 55px; border-radius: 50%; background: #d6d3ca; border: 2px solid rgba(255,255,255,0.6); flex-shrink: 0; }
+  body.light-mode .profile-avatar-large { border-color: rgba(0,0,0,0.3); }
+  .profile-stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .profile-stat-box {
+    background: rgba(0,0,0,0.3); border: 2px solid var(--border-heavy); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 4px; text-align: center;
+  }
+  body.light-mode .profile-stat-box { background: rgba(0,0,0,0.04); }
+  .profile-stat-label { font-size: 10px; font-weight: bold; text-transform: uppercase; opacity: 0.7; }
+  .profile-stat-value { font-size: 16px; font-weight: 900; color: #fbbf24; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+  body.light-mode .profile-stat-value { text-shadow: none; color: #d97706; }
+
+  /* --- REBIRTH PANEL STYLING --- */
+  .rebirth-panel { width: 480px; }
+  .rebirth-content { display: flex; flex-direction: column; gap: 14px; flex: 1; overflow-y: auto; }
+  .rebirth-banner {
+    background: rgba(244, 63, 94, 0.15); border: 2px solid var(--border-heavy); border-radius: 12px; padding: 14px; text-align: center; display: flex; flex-direction: column; gap: 6px;
+  }
+  .rebirth-banner-title { font-size: 14px; font-weight: 900; color: #f43f5e; text-transform: uppercase; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+  body.light-mode .rebirth-banner-title { text-shadow: none; }
+  .rebirth-banner-desc { font-size: 11px; opacity: 0.85; line-height: 1.4; }
+  
+  .rebirth-perks-list { display: flex; flex-direction: column; gap: 8px; }
+  .rebirth-perk-item {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(0,0,0,0.3); padding: 10px 14px; border-radius: 10px; border: 2px solid var(--border-heavy);
+  }
+  body.light-mode .rebirth-perk-item { background: rgba(0,0,0,0.04); }
+  .rebirth-perk-label { font-size: 12px; font-weight: bold; text-transform: uppercase; }
+  .rebirth-perk-boost { font-size: 12px; font-weight: 900; color: #4ade80; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+  body.light-mode .rebirth-perk-boost { text-shadow: none; }
+  
+  .rebirth-action-area { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+  .rebirth-req-text { font-size: 11px; font-weight: bold; text-align: center; opacity: 0.8; }
+  .rebirth-btn {
+    --base-color: #f43f5e; width: 100%; padding: 12px 0; text-align: center; font-size: 13px; font-weight: 900;
+    border-radius: 10px; color: white; text-shadow: 1px 1px 2px black; text-transform: uppercase;
+  }
+  body.light-mode .rebirth-btn { text-shadow: none; }
+
+  /* --- PETS PANEL STYLING --- */
+  .pets-panel { width: 560px; height: 500px; }
+  .pets-container { display: flex; flex-direction: column; gap: 12px; flex: 1; height: calc(100% - 40px); overflow-y: auto; }
+  .pets-top-row { display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.3); padding: 10px 14px; border-radius: 10px; border: 2px solid var(--border-heavy); }
+  body.light-mode .pets-top-row { background: rgba(0,0,0,0.04); }
+  .pets-equipped-count { font-size: 12px; font-weight: bold; }
+  .pets-action-btns { display: flex; gap: 8px; }
+  .pet-mini-btn {
+    --base-color: #10b981; padding: 6px 12px; font-size: 10px; font-weight: bold; border-radius: 6px; color: white; text-shadow: 1px 1px 2px black; text-transform: uppercase;
+  }
+  body.light-mode .pet-mini-btn { text-shadow: none; }
+
+  .pets-grid-title { font-size: 11px; font-weight: bold; opacity: 0.8; text-transform: uppercase; margin-top: 4px; }
+  .pets-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .pet-card {
+    background: rgba(0,0,0,0.25); border: 2px solid var(--border-heavy); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; text-align: center;
+    cursor: pointer; transition: transform 0.1s ease;
+  }
+  body.light-mode .pet-card { background: rgba(0,0,0,0.04); }
+  .pet-card:hover { transform: scale(1.03); filter: brightness(1.15); }
+  .pet-card.equipped { border-color: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, 0.3); }
+  .pet-avatar-box { width: 50px; height: 50px; border-radius: 8px; background: rgba(255,255,255,0.1); border: 2px solid var(--border-heavy); display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: bold; }
+  .pet-name { font-size: 11px; font-weight: bold; text-transform: uppercase; }
+  .pet-buff { font-size: 9px; color: #4ade80; font-weight: bold; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+  body.light-mode .pet-buff { text-shadow: none; }
+
+  /* --- SHOP PANEL STYLING --- */
+  .shop-panel { width: 620px; height: 480px; }
+  .shop-container { display: flex; gap: 15px; flex: 1; height: calc(100% - 40px); }
+  .shop-sidebar { display: flex; flex-direction: column; gap: 10px; width: 140px; }
+  .shop-tab-btn {
+    padding: 12px 10px; text-align: center; font-size: 11px; font-weight: bold; border-radius: 10px; cursor: pointer; border: 2px solid var(--border-heavy); background: rgba(0,0,0,0.3); color: var(--global-text); text-transform: uppercase;
+    transition: filter 0.2s;
+  }
+  body.light-mode .shop-tab-btn { background: rgba(0,0,0,0.06); }
+  .shop-tab-btn.active { background: #fbbf24; color: #111; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); }
+  
+  .shop-content-area { flex: 1; background: rgba(0,0,0,0.3); border: 2px solid var(--border-heavy); border-radius: 12px; padding: 15px; overflow-y: auto; display: none; }
+  body.light-mode .shop-content-area { background: rgba(0,0,0,0.04); }
+  .shop-content-area.active { display: flex; flex-direction: column; gap: 12px; }
+
+  /* Coins & Gems Grid (2 Rows, 4 slots each) */
+  .shop-cg-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .shop-item-card {
+    background: rgba(0,0,0,0.25); border: 2px solid var(--border-heavy); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; text-align: center;
+  }
+  body.light-mode .shop-item-card { background: rgba(0,0,0,0.04); }
+  .shop-item-title { font-size: 10px; font-weight: bold; text-transform: uppercase; }
+  .shop-item-box { width: 45px; height: 45px; border-radius: 8px; }
+  .shop-buy-btn { width: 100%; padding: 4px 0; font-size: 10px; font-weight: bold; border-radius: 6px; --base-color: #10b981; color: white; text-shadow: 1px 1px 2px black; }
+  body.light-mode .shop-buy-btn { text-shadow: none; }
+
+  /* Cosmetics Tab Layout (2 large squares top, 6 small squares bottom) */
+  .cosmetics-top-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+  .cosmetics-top-card {
+    background: rgba(0,0,0,0.25); border: 2px solid var(--border-heavy); border-radius: 10px; padding: 10px; display: flex; align-items: center; gap: 12px;
+  }
+  body.light-mode .cosmetics-top-card { background: rgba(0,0,0,0.04); }
+  .cosmetics-large-sq { width: 70px; height: 70px; border-radius: 10px; flex-shrink: 0; }
+  .cosmetics-info { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  
+  .cosmetics-bottom-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 5px; }
+  .cosmetics-small-card {
+    background: rgba(0,0,0,0.25); border: 2px solid var(--border-heavy); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  }
+  body.light-mode .cosmetics-small-card { background: rgba(0,0,0,0.04); }
+  .cosmetics-small-sq { width: 40px; height: 40px; border-radius: 8px; }
+
+  /* Passes Tab (6 Slots Grid) */
+  .passes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .pass-card {
+    background: rgba(0,0,0,0.25); border: 2px solid var(--border-heavy); border-radius: 10px; padding: 10px; display: flex; align-items: center; gap: 12px;
+  }
+  body.light-mode .pass-card { background: rgba(0,0,0,0.04); }
+  .pass-icon-box { width: 50px; height: 50px; border-radius: 8px; flex-shrink: 0; }
+
+  /* --- SOCIAL PANEL STYLING --- */
+  .social-panel { width: 380px; }
+  .social-toggle-row {
+    display: flex; gap: 10px; background: rgba(0,0,0,0.3); padding: 4px; border-radius: 10px; border: 2px solid var(--border-heavy);
+  }
+  body.light-mode .social-toggle-row { background: rgba(0,0,0,0.06); }
+  .social-tab-btn {
+    flex: 1; padding: 8px 0; text-align: center; font-size: 11px; font-weight: bold; border-radius: 6px; cursor: pointer; background: transparent; border: none; color: var(--global-text); text-transform: uppercase;
+    transition: background 0.2s;
+  }
+  .social-tab-btn.active {
+    background: #3b82f6; color: #fff; box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+  }
+  .social-list {
+    display: flex; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1; padding-right: 4px; max-height: 340px;
+  }
+  .social-card {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(0,0,0,0.3); padding: 8px 12px; border-radius: 10px; border: 2px solid var(--border-heavy);
+  }
+  body.light-mode .social-card { background: rgba(0,0,0,0.04); }
+  .social-user-info { display: flex; align-items: center; gap: 10px; }
+  .social-avatar { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.6); flex-shrink: 0; }
+  body.light-mode .social-avatar { background: rgba(0,0,0,0.1); border-color: rgba(0,0,0,0.4); }
+  .social-name { font-size: 13px; font-weight: bold; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+  body.light-mode .social-name { text-shadow: none; }
+  .social-status { font-size: 9px; opacity: 0.8; text-transform: uppercase; }
+  .social-action-btn {
+    --base-color: #10b981; padding: 6px 12px; font-size: 10px; font-weight: bold; border-radius: 6px; color: white; text-shadow: 1px 1px 2px black;
+  }
+  body.light-mode .social-action-btn { text-shadow: none; }
+
+  /* --- SETTINGS PANEL STYLING --- */
+  .settings-panel { width: 420px; }
+  .settings-list {
+    display: flex; flex-direction: column; gap: 12px; overflow-y: auto; flex: 1; padding-right: 4px; max-height: 420px;
+  }
+  .setting-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(0,0,0,0.3); padding: 10px 14px; border-radius: 10px; border: 2px solid var(--border-heavy);
+    font-size: 13px; font-weight: bold;
+  }
+  body.light-mode .setting-item { background: rgba(0,0,0,0.04); }
+  .setting-item label { opacity: 0.9; }
+
+  /* Step slider control */
+  .step-slider-control {
+    display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.4);
+    border: 2px solid var(--border-heavy); border-radius: 8px; padding: 2px 6px;
+  }
+  body.light-mode .step-slider-control { background: rgba(0,0,0,0.06); }
+  .step-btn {
+    background: none; border: none; color: var(--global-text); font-weight: 900; font-size: 14px; cursor: pointer; padding: 0 4px;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.5); transition: transform 0.1s;
+  }
+  body.light-mode .step-btn { text-shadow: none; }
+  .step-btn:hover { transform: scale(1.2); color: #fbbf24; }
+  .step-value { font-size: 11px; font-weight: 800; min-width: 24px; text-align: center; }
+
+  /* Custom toggles */
+  .custom-toggle {
+    display: flex; align-items: center; justify-content: center;
+    width: 54px; height: 26px; border-radius: 6px; cursor: pointer;
+    font-size: 11px; font-weight: 900; text-transform: uppercase; text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
+    transition: all 0.2s ease; user-select: none;
+  }
+  body.light-mode .custom-toggle { text-shadow: none; }
+
+  .custom-toggle.is-on {
+    background: #86efac; 
+    border: 2px solid #14532d; 
+    color: #15803d; 
+  }
+
+  .custom-toggle.is-off {
+    background: #fca5a5; 
+    border: 2px solid #7f1d1d; 
+    color: #b91c1c; 
+  }
+
+  .custom-toggle.dark-mode-toggle.is-light {
+    background: #fde047; 
+    border: 2px solid #713f12;
+    color: #a16207;
+  }
+  .custom-toggle.dark-mode-toggle.is-dark {
+    background: #3f3f46; 
+    border: 2px solid #18181b;
+    color: #d4d4d8;
+  }
+
+  /* --- BACKPACK MODAL --- */
+  .bp-top { display: flex; justify-content: space-between; align-items: center; }
+  .bp-top select { 
+    background: rgba(0,0,0,0.6); border: 2px solid var(--border-heavy); color: var(--global-text); 
+    padding: 6px 10px; border-radius: 6px; font-weight: bold; outline: none; cursor: pointer; font-family: inherit;
+  }
+  body.light-mode .bp-top select { background: rgba(0,0,0,0.08); }
+  .bp-capacity { font-size: 14px; font-weight: bold; background: rgba(0,0,0,0.6); padding: 6px 12px; border-radius: 6px; border: 2px solid var(--border-heavy); }
+  body.light-mode .bp-capacity { background: rgba(0,0,0,0.08); }
+  
+  .bp-content { display: flex; gap: 20px; flex: 1; }
+  .bp-grid {
+    display: grid; 
+    grid-template-columns: repeat(10, 38px); 
+    grid-template-rows: repeat(5, 38px); 
+    gap: 4px;
+    background: rgba(0,0,0,0.3); padding: 10px; border-radius: 12px; border: 2px solid var(--border-heavy);
+  }
+  body.light-mode .bp-grid { background: rgba(0,0,0,0.04); }
+  
+  .backpack-slot {
+    width: 100%; height: 100%; cursor: pointer;
+    transition: transform 0.05s ease-out, filter 0.05s ease-out;
+  }
+  .backpack-slot:hover {
+    transform: scale(1.1);
+    filter: brightness(1.3);
+    border-color: #333;
+    z-index: 10;
+  }
+  
+  .bp-upgrade-box {
+    width: 160px; background: rgba(0,0,0,0.3); border: 2px solid var(--border-heavy); border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; padding: 14px 10px; gap: 12px;
+  }
+  body.light-mode .bp-upgrade-box { background: rgba(0,0,0,0.04); }
+  .upg-title { font-size: 14px; font-weight: bold; color: #fbbf24; text-shadow: 1px 1px 2px black; }
+  body.light-mode .upg-title { text-shadow: none; color: #d97706; }
+  .upg-tiers { font-size: 10px; text-align: center; color: #71717a; line-height: 1.5; font-weight: bold; }
+  body.light-mode .upg-tiers { color: #52525b; }
+  .upg-input-grid { display: grid; grid-template-columns: repeat(3, 34px); gap: 5px; }
+  .upg-input-grid .slot { width: 34px; height: 34px; border-radius: 6px; cursor: pointer; }
+  .upg-arrow { font-size: 20px; color: var(--green); text-shadow: 0 2px 4px black; }
+  body.light-mode .upg-arrow { text-shadow: none; }
+  .upg-btn {
+    --base-color: #fbbf24;
+    padding: 8px 0; width: 100%; text-align: center; font-size: 12px; font-weight: bold; 
+    border-radius: 8px; color: #222; margin-top: auto;
+  }
+
+  /* --- LOADOUT MODAL --- */
+  .lo-content { display: flex; gap: 24px; flex: 1; }
+  .lo-left { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 340px; }
+  
+  .equipment-container {
+    display: flex; justify-content: center; align-items: center; width: 100%; flex: 1;
+    background: rgba(0,0,0,0.3); border-radius: 12px; border: 2px solid var(--border-heavy);
+    position: relative; padding: 20px; gap: 30px;
+  }
+  body.light-mode .equipment-container { background: rgba(0,0,0,0.04); }
+
+  .trinkets-column { display: flex; flex-direction: column; gap: 10px; z-index: 2; }
+  .player-model-area { position: relative; width: 140px; height: 220px; display: flex; justify-content: center; align-items: center; }
+
+  .rbx-avatar { display: flex; flex-direction: column; align-items: center; gap: 2px; filter: drop-shadow(0 8px 6px rgba(0,0,0,0.3)); opacity: 0.9; }
+  .rbx-head { width: 34px; height: 34px; background: #4b5563; border-radius: 6px; }
+  .rbx-upper { display: flex; gap: 3px; }
+  .rbx-arm { width: 22px; height: 60px; background: #4b5563; border-radius: 6px; }
+  .rbx-torso { width: 60px; height: 60px; background: #4b5563; border-radius: 6px; }
+  .rbx-lower { display: flex; gap: 3px; margin-top: -1px; }
+  .rbx-leg { width: 28px; height: 60px; background: #4b5563; border-radius: 6px; }
+
+  .player-shadow {
+    position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%);
+    width: 100px; height: 20px; background: rgba(0, 0, 0, 0.3); border-radius: 50%; z-index: 0; filter: blur(4px);
+  }
+
+  .eq-slot { width: 42px; height: 42px; z-index: 5; cursor: pointer; transition: 0.1s ease; }
+  .eq-slot:hover { transform: scale(1.1); filter: brightness(1.3); border-color: #333; }
+
+  .armor-chest { position: absolute; left: -25px; top: 20%; }
+  .armor-boots { position: absolute; left: -25px; bottom: 0; }
+  .armor-helmet { position: absolute; right: -25px; top: -10px; }
+  .armor-leggings { position: absolute; right: -25px; bottom: 25%; }
+
+  .lo-bottom-slots { display: flex; gap: 20px; align-items: center; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 12px; border: 2px solid var(--border-heavy); }
+  body.light-mode .lo-bottom-slots { background: rgba(0,0,0,0.04); }
+  .lo-weapon { width: 50px; height: 50px; border-color: #fbbf24; background: rgba(251,191,36,0.15); }
+  .lo-abilities { display: flex; gap: 10px; }
+  .lo-abilities .eq-slot { width: 44px; height: 44px; border-color: #60a5fa; background: rgba(96,165,250,0.15); }
+
+  .lo-right { width: 220px; background: rgba(0,0,0,0.3); border: 2px solid var(--border-heavy); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; }
+  body.light-mode .lo-right { background: rgba(0,0,0,0.04); }
+  .stat-header { font-size: 13px; font-weight: bold; color: #71717a; border-bottom: 2px solid rgba(255,255,255,0.15); padding-bottom: 8px; margin-bottom: 8px; text-transform: uppercase; text-align: center; }
+  body.light-mode .stat-header { color: #52525b; border-bottom-color: rgba(0,0,0,0.15); }
+  .stat-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; padding-right: 4px; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 11px; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.03); }
+  body.light-mode .stat-row { background: rgba(0,0,0,0.03); }
+  .stat-row:nth-child(even) { background: rgba(255,255,255,0.08); }
+  body.light-mode .stat-row:nth-child(even) { background: rgba(0,0,0,0.07); }
+  .stat-val { font-weight: bold; color: #d97706; }
+
+  /* --- COSMETIC EQUIP PANEL STYLING --- */
+  .cosmetic-panel { width: 520px; height: 480px; }
+  .cosmetic-content { display: flex; gap: 20px; flex: 1; height: calc(100% - 40px); }
+  .cosmetic-left-stage {
+    width: 200px; background: rgba(0,0,0,0.3); border: 2px solid var(--border-heavy); border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; overflow: hidden;
+  }
+  body.light-mode .cosmetic-left-stage { background: rgba(0,0,0,0.04); }
+  
+  .rotating-stage-container {
+    perspective: 600px; width: 100px; height: 200px; display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .rotating-character {
+    width: 80px; height: 160px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    animation: charRotate 6s linear infinite; transform-style: preserve-type;
+    position: relative;
+  }
+  @keyframes charRotate {
+    0% { transform: rotateY(0deg); }
+    100% { transform: rotateY(360deg); }
+  }
+  .preview-head { width: 28px; height: 28px; background: #06b6d4; border-radius: 4px; }
+  .preview-upper { display: flex; gap: 2px; }
+  .preview-arm { width: 16px; height: 50px; background: #06b6d4; border-radius: 4px; }
+  .preview-torso { width: 44px; height: 50px; background: #06b6d4; border-radius: 4px; }
+  .preview-lower { display: flex; gap: 2px; margin-top: -1px; }
+  .preview-leg { width: 20px; height: 50px; background: #06b6d4; border-radius: 4px; }
+
+  /* Visual FX overlays on character */
+  .preview-fx-overlay {
+    position: absolute; inset: -10px; pointer-events: none; border-radius: 50%;
+    transition: all 0.3s ease;
+  }
+  .fx-running-sparkles { box-shadow: 0 0 15px #f59e0b; opacity: 0.8; animation: pulseGlow 1.5s infinite; }
+  .fx-weapon-glow { border: 2px dashed #ec4899; box-shadow: 0 0 12px #ec4899; }
+  .fx-armor-aura { border: 2px solid #3b82f6; box-shadow: inset 0 0 15px #3b82f6; }
+
+  @keyframes pulseGlow {
+    0% { transform: scale(0.95); opacity: 0.5; }
+    50% { transform: scale(1.05); opacity: 1; }
+    100% { transform: scale(0.95); opacity: 0.5; }
+  }
+
+  .cosmetic-right-area { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .cosmetic-tabs-row { display: flex; gap: 4px; background: rgba(0,0,0,0.3); padding: 4px; border-radius: 8px; border: 2px solid var(--border-heavy); }
+  body.light-mode .cosmetic-tabs-row { background: rgba(0,0,0,0.06); }
+  .cos-tab-btn {
+    flex: 1; padding: 6px 2px; font-size: 9px; font-weight: bold; text-align: center; border-radius: 6px; cursor: pointer;
+    background: transparent; border: none; color: var(--global-text); text-transform: uppercase; transition: background 0.2s;
+  }
+  .cos-tab-btn.active { background: #06b6d4; color: #fff; box-shadow: inset 0 2px 4px rgba(0,0,0,0.3); }
+
+  .cos-tab-content { display: none; flex-direction: column; gap: 10px; flex: 1; }
+  .cos-tab-content.active { display: flex; }
+
+  .cos-dropdown-group { display: flex; flex-direction: column; gap: 4px; }
+  .cos-label { font-size: 10px; font-weight: bold; text-transform: uppercase; opacity: 0.8; }
+  .cos-select {
+    background: rgba(0,0,0,0.4); border: 2px solid var(--border-heavy); color: var(--global-text);
+    padding: 10px; border-radius: 8px; font-weight: bold; font-size: 12px; outline: none; cursor: pointer; font-family: inherit;
+  }
+  body.light-mode .cos-select { background: rgba(0,0,0,0.06); }
+
+  .cos-desc-box {
+    background: rgba(0,0,0,0.25); border: 2px solid var(--border-heavy); border-radius: 8px; padding: 10px;
+    font-size: 11px; opacity: 0.85; line-height: 1.4; margin-top: auto;
+  }
+  body.light-mode .cos-desc-box { background: rgba(0,0,0,0.04); }
+
+  /* =======================================
+     5. CENTERED CLICK POPUP
+     ======================================= */
+  .popup-overlay {
+    display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: rgba(0,0,0,0.5); backdrop-filter: blur(2px); z-index: 9998;
+  }
+  .popup-overlay.active { display: block; }
+
+  .item-popup {
+    display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: var(--panel-bg); border: var(--border-width) solid var(--border-heavy);
+    border-radius: 16px; box-shadow: 0 16px 48px rgba(0,0,0,0.3); padding: 20px;
+    width: 280px; z-index: 9999; flex-direction: column; gap: 15px;
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+  .item-popup.active { display: flex; }
+  
+  .popup-title { font-size: 18px; font-weight: 900; color: #d97706; text-transform: uppercase; border-bottom: 2px solid rgba(0,0,0,0.1); padding-bottom: 10px; }
+  .popup-desc { font-size: 12px; opacity: 0.8; line-height: 1.5; }
+  .popup-stats { display: flex; flex-direction: column; gap: 5px; background: rgba(0,0,0,0.05); padding: 10px; border-radius: 8px; border: 1px solid var(--border-heavy); }
+  .popup-stats .stat-row { font-size: 12px; padding: 2px; background: none; }
+  
+  .popup-btn-row { display: flex; gap: 10px; margin-top: 5px; }
+  .popup-btn {
+    flex: 1; padding: 10px 0; border: var(--border-width) solid var(--border-heavy);
+    border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; color: white;
+    transition: filter 0.2s; font-family: inherit;
+  }
+  body.light-mode .popup-btn { text-shadow: none; color: #fff; }
+  .btn-equip { background: linear-gradient(to top, #10b981 0%, #10b981 48%, #34d399 52%, #34d399 100%); }
+  .btn-equip:hover { filter: brightness(1.2); }
+  .btn-close { background: linear-gradient(to top, #ef4444 0%, #ef4444 48%, #f87171 52%, #f87171 100%); }
+  .btn-close:hover { filter: brightness(1.2); }
+</style>
+</head>
+<body>
+
+<div class="popup-overlay" id="popupOverlay"></div>
+<div class="item-popup" id="itemPopup">
+  <div class="popup-title" id="popupTitle">Item Name</div>
+  <div class="popup-desc">A legendary piece of equipment forged in the darkest dungeons.</div>
+  <div class="popup-stats">
+    <div class="stat-row"><span>Strength</span><span class="stat-val">+45</span></div>
+    <div class="stat-row"><span>Crit Damage</span><span class="stat-val">+20%</span></div>
+  </div>
+  <div class="popup-btn-row">
+    <button class="popup-btn btn-equip">EQUIP</button>
+    <button class="popup-btn btn-close" id="closePopupBtn">CLOSE</button>
+  </div>
+</div>
+
+<div class="canvas">
+  
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="top-item gradient-box c-profile" id="topProfileBtn" style="cursor: pointer;" title="Open Profile">
+      <div class="player-mini"></div>
+      <div>
+        <div class="label">Player</div>
+        <div class="value">PlayerName</div>
+      </div>
+    </div>
+
+    <div class="top-item gradient-box c-pets">
+      <div class="resource-icon" style="width:30px;height:30px;"></div>
+      <div>
+        <div class="label">Level</div>
+        <div class="value">42</div>
+      </div>
+    </div>
+
+    <div class="top-item gradient-box c-social">
+      <div class="party-faces">
+        <div class="party-member-mini"></div>
+        <div class="party-member-mini"></div>
+        <div class="party-member-mini"></div>
+      </div>
+      <div>
+        <div class="label">Party</div>
+        <div class="value">4 / 4</div>
+      </div>
+    </div>
+
+    <div class="top-item square-box gradient-box c-settings" title="Server #A17">
+      <div class="label">Server</div>
+      <div class="value" style="font-size: 11px;">#A17</div>
+    </div>
+  </header>
+
+  <!-- LEFT MENU -->
+  <nav class="left-menu">
+    <button class="menu-button gradient-box c-profile" id="toggleProfileBtn"><div class="placeholder-icon"></div><span>PROFILE</span></button>
+    <button class="menu-button gradient-box c-settings" id="toggleSettingsBtn"><div class="placeholder-icon"></div><span>SETTINGS</span></button>
+    <button class="menu-button gradient-box c-shop" id="toggleShopBtn"><div class="placeholder-icon"></div><span>SHOP</span></button>
+    <button class="menu-button gradient-box c-pets" id="togglePetsBtn"><div class="placeholder-icon"></div><span>PETS</span></button>
+    <button class="menu-button gradient-box c-rebirth" id="toggleRebirthBtn"><div class="placeholder-icon"></div><span>REBIRTH</span></button>
+    <button class="menu-button gradient-box c-cosmetics" id="toggleCosmeticBtn"><div class="placeholder-icon"></div><span>COSMETICS</span></button>
+  </nav>
+
+  <!-- CENTER MODALS -->
+  <main class="center-modals">
+    
+    <!-- PROFILE PANEL -->
+    <div class="panel-window profile-panel" id="profilePanel">
+      <div class="panel-close-x" id="closeProfileX">&times;</div>
+      <div class="panel-header">Player Profile</div>
+      
+      <div class="profile-content">
+        <div class="profile-user-card">
+          <div class="profile-avatar-large"></div>
+          <div>
+            <div style="font-size: 15px; font-weight: 900;">PlayerName</div>
+            <div style="font-size: 10px; opacity: 0.7; text-transform: uppercase;">Dungeon Explorer</div>
+          </div>
+        </div>
+
+        <div class="profile-stats-grid">
+          <div class="profile-stat-box">
+            <div class="profile-stat-label">Enemies Killed</div>
+            <div class="profile-stat-value">3,420</div>
+          </div>
+          <div class="profile-stat-box">
+            <div class="profile-stat-label">Current Level</div>
+            <div class="profile-stat-value">42</div>
+          </div>
+          <div class="profile-stat-box">
+            <div class="profile-stat-label">Highest Floor Beaten</div>
+            <div class="profile-stat-value">85</div>
+          </div>
+          <div class="profile-stat-box">
+            <div class="profile-stat-label">Number of Rebirths</div>
+            <div class="profile-stat-value">3</div>
+          </div>
+          <div class="profile-stat-box">
+            <div class="profile-stat-label">Eggs Hatched</div>
+            <div class="profile-stat-value">128</div>
+          </div>
+          <div class="profile-stat-box">
+            <div class="profile-stat-label">Highest Damage Dealt</div>
+            <div class="profile-stat-value">458.2K</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REBIRTH PANEL -->
+    <div class="panel-window rebirth-panel" id="rebirthPanel">
+      <div class="panel-close-x" id="closeRebirthX">&times;</div>
+      <div class="panel-header">Rebirth Sanctuary</div>
+      
+      <div class="rebirth-content">
+        <div class="rebirth-banner">
+          <div class="rebirth-banner-title">Ascend to Greater Power</div>
+          <div class="rebirth-banner-desc">Reset your level and progress in exchange for permanent stat multipliers and powerful multipliers!</div>
+        </div>
+
+        <div class="rebirth-perks-list">
+          <div class="rebirth-perk-item">
+            <div class="rebirth-perk-label">Coin Multiplier</div>
+            <div class="rebirth-perk-boost">+50% per Rebirth</div>
+          </div>
+          <div class="rebirth-perk-item">
+            <div class="rebirth-perk-label">Damage Boost</div>
+            <div class="rebirth-perk-boost">+25% per Rebirth</div>
+          </div>
+          <div class="rebirth-perk-item">
+            <div class="rebirth-perk-label">XP Gain Boost</div>
+            <div class="rebirth-perk-boost">+20% per Rebirth</div>
+          </div>
+          <div class="rebirth-perk-item">
+            <div class="rebirth-perk-label">Extra Pet Slot</div>
+            <div class="rebirth-perk-boost">+1 Slot (Max 4)</div>
+          </div>
+        </div>
+
+        <div class="rebirth-action-area">
+          <div class="rebirth-req-text">Requirement: Level 50 & 50,000 Coins</div>
+          <button class="gradient-box rebirth-btn">PERFORM REBIRTH (IV)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PETS PANEL -->
+    <div class="panel-window pets-panel" id="petsPanel">
+      <div class="panel-close-x" id="closePetsX">&times;</div>
+      <div class="panel-header">Pets Collection</div>
+      
+      <div class="pets-container">
+        <div class="pets-top-row">
+          <div class="pets-equipped-count">Equipped Pets: <span style="color:#4ade80; font-weight:900;">2 / 3</span></div>
+          <div class="pets-action-btns">
+            <button class="gradient-box pet-mini-btn">Best Equip</button>
+            <button class="gradient-box pet-mini-btn" style="--base-color:#ef4444;">Unequip All</button>
+          </div>
+        </div>
+
+        <div class="pets-grid-title">Your Pet Inventory</div>
+        <div class="pets-grid">
+          <div class="pet-card equipped">
+            <div class="pet-avatar-box slot dedicated-box" data-name="Shadow Dragon Pet">PET</div>
+            <div class="pet-name">Shadow Dragon</div>
+            <div class="pet-buff">+150% Dmg</div>
+          </div>
+          <div class="pet-card equipped">
+            <div class="pet-avatar-box slot dedicated-box" data-name="Golden Phoenix Pet">PET</div>
+            <div class="pet-name">Golden Phoenix</div>
+            <div class="pet-buff">+75% Coins</div>
+          </div>
+          <div class="pet-card">
+            <div class="pet-avatar-box slot dedicated-box" data-name="Void Kitty Pet">PET</div>
+            <div class="pet-name">Void Kitty</div>
+            <div class="pet-buff">+25% Crit</div>
+          </div>
+          <div class="pet-card">
+            <div class="pet-avatar-box slot dedicated-box" data-name="Ice Golem Pet">PET</div>
+            <div class="pet-name">Ice Golem</div>
+            <div class="pet-buff">+40% Def</div>
+          </div>
+          <div class="pet-card">
+            <div class="pet-avatar-box slot dedicated-box" data-name="Fire Imp Pet">PET</div>
+            <div class="pet-name">Fire Imp</div>
+            <div class="pet-buff">+30% Speed</div>
+          </div>
+          <div class="pet-card">
+            <div class="pet-avatar-box slot dedicated-box" data-name="Slime King Pet">PET</div>
+            <div class="pet-name">Slime King</div>
+            <div class="pet-buff">+50% XP</div>
+          </div>
+          <div class="pet-card">
+            <div class="pet-avatar-box slot dedicated-box" data-name="Mystic Fairy Pet">PET</div>
+            <div class="pet-name">Mystic Fairy</div>
+            <div class="pet-buff">+20% Luck</div>
+          </div>
+          <div class="pet-card">
+            <div class="pet-avatar-box slot dedicated-box" data-name="Rock Turtle Pet">PET</div>
+            <div class="pet-name">Rock Turtle</div>
+            <div class="pet-buff">+60% HP</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHOP PANEL -->
+    <div class="panel-window shop-panel" id="shopPanel">
+      <div class="panel-close-x" id="closeShopX">&times;</div>
+      <div class="panel-header">Shop</div>
+      
+      <div class="shop-container">
+        <!-- Sidebar Navigation Tabs -->
+        <div class="shop-sidebar">
+          <button class="shop-tab-btn active" data-target="shopCoinsGems">Coins & Gems</button>
+          <button class="shop-tab-btn" data-target="shopCosmetics">Cosmetics</button>
+          <button class="shop-tab-btn" data-target="shopEggs">Eggs</button>
+          <button class="shop-tab-btn" data-target="shopPasses">Passes</button>
+        </div>
+
+        <!-- Tab 1: Coins & Gems (2 rows, 4 slots each) -->
+        <div class="shop-content-area active" id="shopCoinsGems">
+          <div style="font-size: 11px; font-weight: bold; opacity: 0.8;">Coins Row</div>
+          <div class="shop-cg-grid">
+            <div class="shop-item-card">
+              <div class="shop-item-title">Small Coins</div>
+              <div class="slot shop-item-box dedicated-box" data-name="Small Coins Pack">COIN</div>
+              <button class="gradient-box shop-buy-btn">100 Gems</button>
+            </div>
+            <div class="shop-item-card">
+              <div class="shop-item-title">Medium Coins</div>
+              <div class="slot shop-item-box dedicated-box" data-name="Medium Coins Pack">COIN</div>
+              <button class="gradient-box shop-buy-btn">500 Gems</button>
+            </div>
+            <div class="shop-item-card">
+              <div class="shop-item-title">Large Coins</div>
+              <div class="slot shop-item-box dedicated-box" data-name="Large Coins Pack">COIN</div>
+              <button class="gradient-box shop-buy-btn">1,200 Gems</button>
+            </div>
+            <div class="shop-item-card">
+              <div class="shop-item-title">Mega Coins</div>
+              <div class="slot shop-item-box dedicated-box" data-name="Mega Coins Pack">COIN</div>
+              <button class="gradient-box shop-buy-btn">2,500 Gems</button>
+            </div>
+          </div>
+
+          <div style="font-size: 11px; font-weight: bold; opacity: 0.8; margin-top: 5px;">Gems Row</div>
+          <div class="shop-cg-grid">
+            <div class="shop-item-card">
+              <div class="shop-item-title">Handful Gems</div>
+              <div class="slot shop-item-box dedicated-box" data-name="Handful Gems Pack">GEM</div>
+              <button class="gradient-box shop-buy-btn">$0.99</button>
+            </div>
+            <div class="shop-item-card">
+              <div class="shop-item-title">Pouch Gems</div>
+              <div class="slot shop-item-box dedicated-box" data-name="Pouch Gems Pack">GEM</div>
+              <button class="gradient-box shop-buy-btn">$4.99</button>
+            </div>
+            <div class="shop-item-card">
+              <div class="shop-item-title">Chest Gems</div>
+              <div class="slot shop-item-box dedicated-box" data-name="Chest Gems Pack">GEM</div>
+              <button class="gradient-box shop-buy-btn">$9.99</button>
+            </div>
+            <div class="shop-item-card">
+              <div class="shop-item-title">Mountain Gems</div>
+              <div class="slot shop-item-box dedicated-box" data-name="Mountain Gems Pack">GEM</div>
+              <button class="gradient-box shop-buy-btn">$19.99</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Cosmetics (2 large top, 6 small bottom) -->
+        <div class="shop-content-area" id="shopCosmetics">
+          <div class="cosmetics-top-row">
+            <div class="cosmetics-top-card">
+              <div class="slot cosmetics-large-sq dedicated-box" data-name="Valkyrie Helm Aura">BIG</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">Valkyrie Aura</div>
+                <div style="font-size: 9px; opacity: 0.7;">Legendary glowing particle effect.</div>
+                <button class="gradient-box shop-buy-btn">1,500 Gems</button>
+              </div>
+            </div>
+            <div class="cosmetics-top-card">
+              <div class="slot cosmetics-large-sq dedicated-box" data-name="Shadow Wings">BIG</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">Shadow Wings</div>
+                <div style="font-size: 9px; opacity: 0.7;">Epic back cosmetic item.</div>
+                <button class="gradient-box shop-buy-btn">2,000 Gems</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cosmetics-bottom-grid">
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Red Trail</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Red Trail">SM</div>
+              <button class="gradient-box shop-buy-btn">300C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Blue Trail</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Blue Trail">SM</div>
+              <button class="gradient-box shop-buy-btn">300C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Golden Skin</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Golden Skin">SM</div>
+              <button class="gradient-box shop-buy-btn">500C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Green Eyes</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Green Eyes">SM</div>
+              <button class="gradient-box shop-buy-btn">250C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Fire Steps</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Fire Steps">SM</div>
+              <button class="gradient-box shop-buy-btn">450C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Ice Crown</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Ice Crown">SM</div>
+              <button class="gradient-box shop-buy-btn">600C</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Eggs -->
+        <div class="shop-content-area" id="shopEggs">
+          <div class="cosmetics-top-row">
+            <div class="cosmetics-top-card">
+              <div class="slot cosmetics-large-sq dedicated-box" data-name="Mythic Egg">BIG</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">Mythic Egg</div>
+                <div style="font-size: 9px; opacity: 0.7;">Contains ultra-rare pets.</div>
+                <button class="gradient-box shop-buy-btn">2,500 Gems</button>
+              </div>
+            </div>
+            <div class="cosmetics-top-card">
+              <div class="slot cosmetics-large-sq dedicated-box" data-name="Void Egg">BIG</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">Void Egg</div>
+                <div style="font-size: 9px; opacity: 0.7;">From the dark abyss.</div>
+                <button class="gradient-box shop-buy-btn">5,000 Gems</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cosmetics-bottom-grid">
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Basic Egg</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Basic Egg">SM</div>
+              <button class="gradient-box shop-buy-btn">100C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Spotted Egg</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Spotted Egg">SM</div>
+              <button class="gradient-box shop-buy-btn">250C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Magma Egg</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Magma Egg">SM</div>
+              <button class="gradient-box shop-buy-btn">500C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Frozen Egg</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Frozen Egg">SM</div>
+              <button class="gradient-box shop-buy-btn">750C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Golden Egg</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Golden Egg">SM</div>
+              <button class="gradient-box shop-buy-btn">1,500C</button>
+            </div>
+            <div class="cosmetics-small-card">
+              <div class="shop-item-title">Cursed Egg</div>
+              <div class="slot cosmetics-small-sq dedicated-box" data-name="Cursed Egg">SM</div>
+              <button class="gradient-box shop-buy-btn">2,000C</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Passes -->
+        <div class="shop-content-area" id="shopPasses">
+          <div class="passes-grid">
+            <div class="pass-card">
+              <div class="slot pass-icon-box dedicated-box" data-name="VIP Pass">VIP</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">VIP</div>
+                <div style="font-size: 9px; opacity: 0.7;">Exclusive prefix & daily rewards.</div>
+                <button class="gradient-box shop-buy-btn">400 Robux</button>
+              </div>
+            </div>
+            <div class="pass-card">
+              <div class="slot pass-icon-box dedicated-box" data-name="2x Coins Pass">2C</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">2x Coins</div>
+                <div style="font-size: 9px; opacity: 0.7;">Double all coin pickups.</div>
+                <button class="gradient-box shop-buy-btn">350 Robux</button>
+              </div>
+            </div>
+            <div class="pass-card">
+              <div class="slot pass-icon-box dedicated-box" data-name="2x XP Pass">2X</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">2x XP</div>
+                <div style="font-size: 9px; opacity: 0.7;">Level up twice as fast.</div>
+                <button class="gradient-box shop-buy-btn">350 Robux</button>
+              </div>
+            </div>
+            <div class="pass-card">
+              <div class="slot pass-icon-box dedicated-box" data-name="+5 Backpack Space Pass">BP</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">+5 Backpack Space</div>
+                <div style="font-size: 9px; opacity: 0.7;">Permanently expand inventory.</div>
+                <button class="gradient-box shop-buy-btn">200 Robux</button>
+              </div>
+            </div>
+            <div class="pass-card">
+              <div class="slot pass-icon-box dedicated-box" data-name="2x Pet Luck Pass">PL</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">2x Pet Luck</div>
+                <div style="font-size: 9px; opacity: 0.7;">Better rates for rare pet hatches.</div>
+                <button class="gradient-box shop-buy-btn">500 Robux</button>
+              </div>
+            </div>
+            <div class="pass-card">
+              <div class="slot pass-icon-box dedicated-box" data-name="2x Boss Luck Pass">BL</div>
+              <div class="cosmetics-info">
+                <div class="shop-item-title">2x Boss Luck</div>
+                <div style="font-size: 9px; opacity: 0.7;">Double epic drops from bosses.</div>
+                <button class="gradient-box shop-buy-btn">450 Robux</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- SOCIAL PANEL -->
+    <div class="panel-window social-panel" id="socialPanel">
+      <div class="panel-close-x" id="closeSocialX">&times;</div>
+      <div class="panel-header">Social Menu</div>
+      
+      <div class="social-toggle-row">
+        <button class="social-tab-btn active" id="tabServerBtn">In Server (3)</button>
+        <button class="social-tab-btn" id="tabFriendsBtn">Friends (Fake)</button>
+      </div>
+
+      <div class="social-list" id="socialListContainer">
+        <div class="social-card">
+          <div class="social-user-info">
+            <div class="social-avatar"></div>
+            <div>
+              <div class="social-name">BloxMaster99</div>
+              <div class="social-status" style="color: #16a34a;">In Dungeon</div>
+            </div>
+          </div>
+          <button class="gradient-box social-action-btn">PARTY</button>
+        </div>
+        <div class="social-card">
+          <div class="social-user-info">
+            <div class="social-avatar"></div>
+            <div>
+              <div class="social-name">RobloxianHero</div>
+              <div class="social-status" style="color: #d97706;">Lobby</div>
+            </div>
+          </div>
+          <button class="gradient-box social-action-btn">PARTY</button>
+        </div>
+        <div class="social-card">
+          <div class="social-user-info">
+            <div class="social-avatar"></div>
+            <div>
+              <div class="social-name">ShadowValkyrie</div>
+              <div class="social-status" style="color: #16a34a;">In Dungeon</div>
+            </div>
+          </div>
+          <button class="gradient-box social-action-btn">PARTY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS PANEL -->
+    <div class="panel-window settings-panel" id="settingsPanel">
+      <div class="panel-close-x" id="closeSettingsX">&times;</div>
+      
+      <div class="setting-item">
+        <label>Dark Mode</label>
+        <div class="custom-toggle dark-mode-toggle is-light" id="darkModeToggle">☀️</div>
+      </div>
+
+      <div class="panel-header">Settings</div>
+      <div class="settings-list">
+        
+        <div class="setting-item">
+          <label>SFX Volume</label>
+          <div class="step-slider-control" data-setting="sfx">
+            <button class="step-btn" data-action="decrease">-</button>
+            <span class="step-value" id="val-sfx">3/5</span>
+            <button class="step-btn" data-action="increase">+</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label>Music Volume</label>
+          <div class="step-slider-control" data-setting="music">
+            <button class="step-btn" data-action="decrease">-</button>
+            <span class="step-value" id="val-music">4/5</span>
+            <button class="step-btn" data-action="increase">+</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label>Bloom Effects</label>
+          <div class="custom-toggle is-on" data-state="on">ON</div>
+        </div>
+
+        <div class="setting-item">
+          <label>Ambient Occlusion (AO)</label>
+          <div class="custom-toggle is-on" data-state="on">ON</div>
+        </div>
+
+        <div class="setting-item">
+          <label>Vignette</label>
+          <div class="custom-toggle is-on" data-state="on">ON</div>
+        </div>
+
+        <div class="setting-item">
+          <label>Damage Numbers</label>
+          <div class="custom-toggle is-on" data-state="on">ON</div>
+        </div>
+
+        <div class="setting-item">
+          <label>Party Invites</label>
+          <div class="custom-toggle is-on" data-state="on">ON</div>
+        </div>
+
+        <div class="setting-item">
+          <label>Dark Mode Toggles</label>
+          <div class="custom-toggle is-off" data-state="off">OFF</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- BACKPACK PANEL -->
+    <div class="panel-window backpack-panel" id="backpackPanel">
+      <div class="panel-close-x" id="closeBackpackX">&times;</div>
+      <div class="panel-header">Inventory</div>
+      <div class="bp-top">
+        <select><option>All Items</option><option>Weapons</option><option>Armor</option></select>
+        <div class="bp-capacity">28 / 50</div>
+      </div>
+      <div class="bp-content">
+        <div class="bp-grid">
+          <script>
+            for(let i=0; i<50; i++) {
+              document.write('<div class="slot backpack-slot dedicated-box" data-name="Backpack Item ' + (i+1) + '"></div>');
+            }
+          </script>
+        </div>
+        
+        <div class="bp-upgrade-box">
+          <div class="upg-title">THE FORGE</div>
+          <div class="upg-tiers">
+            Normal ➔ <span style="color:#d97706">Gold</span> ➔ <br>
+            <span style="color:#a855f7">Rainbow</span> ➔ <span style="color:#3f3f46">Shadow</span> ➔ <br>
+            <span style="color:#ef4444">Ultimate</span>
+          </div>
+          <div style="font-size: 9px; opacity: 0.7; margin-top: 4px;">Insert 6 identical items</div>
+          <div class="upg-input-grid">
+            <div class="slot dedicated-box"></div><div class="slot dedicated-box"></div><div class="slot dedicated-box"></div>
+            <div class="slot dedicated-box"></div><div class="slot dedicated-box"></div><div class="slot dedicated-box"></div>
+          </div>
+          <div class="upg-arrow">▼</div>
+          <div class="slot dedicated-box" style="border-color: #fbbf24;">?</div>
+          <button class="gradient-box c-shop upg-btn">UPGRADE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOADOUT PANEL -->
+    <div class="panel-window loadout-panel" id="loadoutPanel">
+      <div class="panel-close-x" id="closeLoadoutX">&times;</div>
+      <div class="panel-header">Loadout & Stats</div>
+      <div class="lo-content">
+        <div class="lo-left">
+          <div class="equipment-container">
+            <div class="trinkets-column">
+              <div class="slot eq-slot dedicated-box" data-name="Belt">BLT</div>
+              <div class="slot eq-slot dedicated-box" data-name="Gloves">GLV</div>
+            </div>
+
+            <div class="player-model-area">
+              <div class="player-shadow"></div>
+              <div class="rbx-avatar">
+                <div class="rbx-head"></div>
+                <div class="rbx-upper">
+                  <div class="rbx-arm"></div>
+                  <div class="rbx-torso"></div>
+                  <div class="rbx-arm"></div>
+                </div>
+                <div class="rbx-lower">
+                  <div class="rbx-leg"></div>
+                  <div class="rbx-leg"></div>
+                </div>
+              </div>
+
+              <div class="slot eq-slot armor-chest dedicated-box" data-name="Chestplate">CHS</div>
+              <div class="slot eq-slot armor-boots dedicated-box" data-name="Boots">BTS</div>
+              <div class="slot eq-slot armor-helmet dedicated-box" data-name="Helmet">HLM</div>
+              <div class="slot eq-slot armor-leggings dedicated-box" data-name="Leggings">LEG</div>
+            </div>
+          </div>
+
+          <div class="lo-bottom-slots">
+            <div class="slot eq-slot lo-weapon dedicated-box" data-name="Main Weapon">WPN</div>
+            <div class="lo-abilities">
+              <div class="slot eq-slot dedicated-box" data-name="Ability 1">AB1</div>
+              <div class="slot eq-slot dedicated-box" data-name="Ability 2">AB2</div>
+              <div class="slot eq-slot dedicated-box" data-name="Ability 3">AB3</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lo-right">
+          <div class="stat-header">Player Stats</div>
+          <div class="stat-list">
+            <div class="stat-row"><span>Health</span><span class="stat-val">1,250</span></div>
+            <div class="stat-row"><span>Mana</span><span class="stat-val">500</span></div>
+            <div class="stat-row"><span>Strength</span><span class="stat-val">145</span></div>
+            <div class="stat-row"><span>Defense</span><span class="stat-val">85</span></div>
+            <div class="stat-row"><span>Crit Damage</span><span class="stat-val">150%</span></div>
+            <div class="stat-row"><span>Crit Chance</span><span class="stat-val">25%</span></div>
+            <div class="stat-row"><span>Mana Regen</span><span class="stat-val">12/s</span></div>
+            <div class="stat-row"><span>Ability Dmg</span><span class="stat-val">+40%</span></div>
+            <div class="stat-row"><span>Sweep Chance</span><span class="stat-val">15%</span></div>
+            <div class="stat-row"><span>Reach</span><span class="stat-val">1.2x</span></div>
+            <div class="stat-row"><span>Cooldown Red.</span><span class="stat-val">10%</span></div>
+            <div class="stat-row"><span>Dodge Chance</span><span class="stat-val">8%</span></div>
+            <div class="stat-row"><span>Boss Damage</span><span class="stat-val">+20%</span></div>
+            <div class="stat-row"><span>Dungeon Luck</span><span class="stat-val">+50</span></div>
+            <div class="stat-row"><span>XP Bonus</span><span class="stat-val">+15%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COSMETIC EQUIP PANEL -->
+    <div class="panel-window cosmetic-panel" id="cosmeticPanel">
+      <div class="panel-close-x" id="closeCosmeticX">&times;</div>
+      <div class="panel-header">Cosmetic Wardrobe</div>
+      
+      <div class="cosmetic-content">
+        <!-- Left Stage with Rotating Character Preview -->
+        <div class="cosmetic-left-stage">
+          <div class="rotating-stage-container">
+            <div class="rotating-character">
+              <div class="preview-head"></div>
+              <div class="preview-upper">
+                <div class="preview-arm"></div>
+                <div class="preview-torso"></div>
+                <div class="preview-arm"></div>
+              </div>
+              <div class="preview-lower">
+                <div class="preview-leg"></div>
+                <div class="preview-leg"></div>
+              </div>
+              <div class="preview-fx-overlay" id="previewFxOverlay"></div>
+            </div>
+          </div>
+          <div style="font-size: 9px; font-weight: bold; opacity: 0.6; margin-top: 8px; text-transform: uppercase;">Live Preview Stage</div>
+        </div>
+
+        <!-- Right Dropdown & Customization Area -->
+        <div class="cosmetic-right-area">
+          <div class="cosmetic-tabs-row">
+            <button class="cos-tab-btn active" data-cos-target="cosRunning">Running</button>
+            <button class="cos-tab-btn" data-cos-target="cosTitle">Title</button>
+            <button class="cos-tab-btn" data-cos-target="cosWeapon">Weapon FX</button>
+            <button class="cos-tab-btn" data-cos-target="cosArmor">Armor FX</button>
+          </div>
+
+          <!-- Tab 1: Running Equip -->
+          <div class="cos-tab-content active" id="cosRunning">
+            <div class="cos-dropdown-group">
+              <label class="cos-label">Select Running Animation / Trail</label>
+              <select class="cos-select" id="selectRunning">
+                <option value="none">Default Run (None)</option>
+                <option value="sparkles">Gold Sparkle Trail</option>
+                <option value="fire">Flame Dash</option>
+                <option value="shadow">Void Teleport Trails</option>
+              </select>
+            </div>
+            <div class="cos-desc-box">Leaves an ambient particle trail behind your character while moving through dungeon corridors.</div>
+          </div>
+
+          <!-- Tab 2: Title Equip -->
+          <div class="cos-tab-content" id="cosTitle">
+            <div class="cos-dropdown-group">
+              <label class="cos-label">Select Display Title</label>
+              <select class="cos-select" id="selectTitle">
+                <option value="none">No Active Title</option>
+                <option value="slayer">The Dungeon Slayer</option>
+                <option value="speedrun">Speed Demon</option>
+                <option value="wealthy">Lord of Coins</option>
+                <option value="mythic">Mythic Hatchling</option>
+              </select>
+            </div>
+            <div class="cos-desc-box">Equipped titles appear above your player name tag in chat, lobbies, and party rosters.</div>
+          </div>
+
+          <!-- Tab 3: Weapon Effect -->
+          <div class="cos-tab-content" id="cosWeapon">
+            <div class="cos-dropdown-group">
+              <label class="cos-label">Select Weapon Glow & Particle</label>
+              <select class="cos-select" id="selectWeapon">
+                <option value="none">None</option>
+                <option value="pinkglow">Magical Pink Radiance</option>
+                <option value="lightning">Static Electric Surge</option>
+                <option value="blood">Bloodthirst Crimson Aura</option>
+              </select>
+            </div>
+            <div class="cos-desc-box">Applies an elemental coating and particle aura directly onto your active equipped weapon model.</div>
+          </div>
+
+          <!-- Tab 4: Armor Effect -->
+          <div class="cos-tab-content" id="cosArmor">
+            <div class="cos-dropdown-group">
+              <label class="cos-label">Select Armor Aura / Shield Effect</label>
+              <select class="cos-select" id="selectArmor">
+                <option value="none">None</option>
+                <option value="blueaura">Arcane Shield Aura</option>
+                <option value="holylight">Divine Celestial Glow</option>
+                <option value="darkness">Abyssal Shadow Wrap</option>
+              </select>
+            </div>
+            <div class="cos-desc-box">Surrounds your entire armor set with a protective, pulsating visual field.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- RIGHT RESOURCES -->
+  <section class="resources">
+    <div class="resource-value gradient-box c-coins">
+      <div class="resource-left"><div class="resource-icon"></div><div><div class="label">Coins</div><div class="resource-number">12,480</div></div></div>
+    </div>
+    <div class="resource-value gradient-box c-gems">
+      <div class="resource-left"><div class="resource-icon"></div><div><div class="label">Gems</div><div class="resource-number">3,260</div></div></div>
+    </div>
+    <div class="resource-value gradient-box c-social" id="toggleSocialBtn" title="Open Social Menu">
+      <div class="resource-left"><div class="resource-icon"></div><div class="resource-number">Social</div></div>
+    </div>
+    <div class="resource-value gradient-box c-backpack" id="toggleBackpackBtn">
+      <div class="resource-left"><div class="resource-icon"></div><div class="resource-number">Backpack</div></div>
+    </div>
+    <div class="resource-value gradient-box c-loadout" id="toggleLoadoutBtn">
+      <div class="resource-left"><div class="resource-icon"></div><div class="resource-number">Loadout</div></div>
+    </div>
+  </section>
+
+  <!-- BOTTOM HUD -->
+  <section class="bottom-hud">
+    <div class="bars">
+      <div class="bar health"><div class="fill" id="healthFill"></div><div class="bar-text">HEALTH&nbsp;&nbsp;780 / 1000</div></div>
+      <div class="bar mana"><div class="fill" id="manaFill"></div><div class="bar-text">MANA&nbsp;&nbsp;305 / 500</div></div>
+    </div>
+    <div class="bottom-abilities-bar">
+      <div class="slot bottom-ability-slot dedicated-box" data-name="Action Bar Ability 1">AB1</div>
+      <div class="slot bottom-ability-slot dedicated-box" data-name="Action Bar Ability 2">AB2</div>
+      <div class="slot bottom-ability-slot dedicated-box" data-name="Action Bar Ability 3">AB3</div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    // Popup logic
+    const dedicatedBoxes = document.querySelectorAll('.dedicated-box');
+    const popup = document.getElementById('itemPopup');
+    const overlay = document.getElementById('popupOverlay');
+    const closeBtn = document.getElementById('closePopupBtn');
+    const popupTitle = document.getElementById('popupTitle');
+
+    dedicatedBoxes.forEach(box => {
+      box.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const itemName = box.getAttribute('data-name') || 'Unknown Slot';
+        popupTitle.textContent = itemName;
+        popup.classList.add('active');
+        overlay.classList.add('active');
+      });
+    });
+
+    const closePopup = () => {
+      popup.classList.remove('active');
+      overlay.classList.remove('active');
+    };
+
+    closeBtn.addEventListener('click', closePopup);
+    overlay.addEventListener('click', closePopup);
+
+    // Panel toggling
+    const profileBtn = document.getElementById('toggleProfileBtn');
+    const topProfileBtn = document.getElementById('topProfileBtn');
+    const shopBtn = document.getElementById('toggleShopBtn');
+    const settingsBtn = document.getElementById('toggleSettingsBtn');
+    const socialBtn = document.getElementById('toggleSocialBtn');
+    const backpackBtn = document.getElementById('toggleBackpackBtn');
+    const loadoutBtn = document.getElementById('toggleLoadoutBtn');
+    const petsBtn = document.getElementById('togglePetsBtn');
+    const rebirthBtn = document.getElementById('toggleRebirthBtn');
+    const cosmeticBtn = document.getElementById('toggleCosmeticBtn');
+    
+    const profilePanel = document.getElementById('profilePanel');
+    const shopPanel = document.getElementById('shopPanel');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const socialPanel = document.getElementById('socialPanel');
+    const backpackPanel = document.getElementById('backpackPanel');
+    const loadoutPanel = document.getElementById('loadoutPanel');
+    const petsPanel = document.getElementById('petsPanel');
+    const rebirthPanel = document.getElementById('rebirthPanel');
+    const cosmeticPanel = document.getElementById('cosmeticPanel');
+    
+    const closeProfileX = document.getElementById('closeProfileX');
+    const closeShopX = document.getElementById('closeShopX');
+    const closeSettingsX = document.getElementById('closeSettingsX');
+    const closeSocialX = document.getElementById('closeSocialX');
+    const closeBackpackX = document.getElementById('closeBackpackX');
+    const closeLoadoutX = document.getElementById('closeLoadoutX');
+    const closePetsX = document.getElementById('closePetsX');
+    const closeRebirthX = document.getElementById('closeRebirthX');
+    const closeCosmeticX = document.getElementById('closeCosmeticX');
+
+    function togglePanel(targetPanel) {
+      if (targetPanel.style.display === 'flex') {
+        targetPanel.style.display = 'none';
+      } else {
+        profilePanel.style.display = 'none';
+        shopPanel.style.display = 'none';
+        settingsPanel.style.display = 'none';
+        socialPanel.style.display = 'none';
+        backpackPanel.style.display = 'none';
+        loadoutPanel.style.display = 'none';
+        petsPanel.style.display = 'none';
+        rebirthPanel.style.display = 'none';
+        cosmeticPanel.style.display = 'none';
+        
+        targetPanel.style.display = 'flex';
+        targetPanel.style.animation = 'none';
+        targetPanel.offsetHeight; 
+        targetPanel.style.animation = null;
+      }
+    }
+
+    profileBtn.addEventListener('click', () => togglePanel(profilePanel));
+    topProfileBtn.addEventListener('click', () => togglePanel(profilePanel));
+    shopBtn.addEventListener('click', () => togglePanel(shopPanel));
+    settingsBtn.addEventListener('click', () => togglePanel(settingsPanel));
+    socialBtn.addEventListener('click', () => togglePanel(socialPanel));
+    backpackBtn.addEventListener('click', () => togglePanel(backpackPanel));
+    loadoutBtn.addEventListener('click', () => togglePanel(loadoutPanel));
+    petsBtn.addEventListener('click', () => togglePanel(petsPanel));
+    rebirthBtn.addEventListener('click', () => togglePanel(rebirthPanel));
+    cosmeticBtn.addEventListener('click', () => togglePanel(cosmeticPanel));
+    
+    closeProfileX.addEventListener('click', () => { profilePanel.style.display = 'none'; });
+    closeShopX.addEventListener('click', () => { shopPanel.style.display = 'none'; });
+    closeSettingsX.addEventListener('click', () => { settingsPanel.style.display = 'none'; });
+    closeSocialX.addEventListener('click', () => { socialPanel.style.display = 'none'; });
+    closeBackpackX.addEventListener('click', () => { backpackPanel.style.display = 'none'; });
+    closeLoadoutX.addEventListener('click', () => { loadoutPanel.style.display = 'none'; });
+    closePetsX.addEventListener('click', () => { petsPanel.style.display = 'none'; });
+    closeRebirthX.addEventListener('click', () => { rebirthPanel.style.display = 'none'; });
+    closeCosmeticX.addEventListener('click', () => { cosmeticPanel.style.display = 'none'; });
+
+    // Shop Sidebar Tab Switching Logic
+    const shopTabBtns = document.querySelectorAll('.shop-tab-btn');
+    const shopContentAreas = document.querySelectorAll('.shop-content-area');
+
+    shopTabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        shopTabBtns.forEach(b => b.classList.remove('active'));
+        shopContentAreas.forEach(area => area.classList.remove('active'));
+
+        btn.classList.add('active');
+        const targetArea = document.getElementById(btn.getAttribute('data-target'));
+        if (targetArea) {
+          targetArea.classList.add('active');
+        }
+      });
+    });
+
+    // Cosmetic Panel Tabs & Preview FX interactivity
+    const cosTabBtns = document.querySelectorAll('.cos-tab-btn');
+    const cosTabContents = document.querySelectorAll('.cos-tab-content');
+    const previewFxOverlay = document.getElementById('previewFxOverlay');
+
+    cosTabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        cosTabBtns.forEach(b => b.classList.remove('active'));
+        cosTabContents.forEach(content => content.classList.remove('active'));
+
+        btn.classList.add('active');
+        const targetContent = document.getElementById(btn.getAttribute('data-cos-target'));
+        if (targetContent) {
+          targetContent.classList.add('active');
+        }
+      });
+    });
+
+    // Update preview effects based on dropdown selections
+    const selectRunning = document.getElementById('selectRunning');
+    const selectWeapon = document.getElementById('selectWeapon');
+    const selectArmor = document.getElementById('selectArmor');
+
+    function updatePreviewFX() {
+      previewFxOverlay.className = 'preview-fx-overlay';
+      const runningVal = selectRunning.value;
+      const weaponVal = selectWeapon.value;
+      const armorVal = selectArmor.value;
+
+      if (runningVal !== 'none') {
+        previewFxOverlay.classList.add('fx-running-sparkles');
+      } else if (weaponVal !== 'none') {
+        previewFxOverlay.classList.add('fx-weapon-glow');
+      } else if (armorVal !== 'none') {
+        previewFxOverlay.classList.add('fx-armor-aura');
+      }
+    }
+
+    selectRunning.addEventListener('change', updatePreviewFX);
+    selectWeapon.addEventListener('change', updatePreviewFX);
+    selectArmor.addEventListener('change', updatePreviewFX);
+
+    // Custom toggles click interactivity
+    const standardToggles = document.querySelectorAll('.custom-toggle:not(.dark-mode-toggle)');
+    standardToggles.forEach(toggle => {
+      toggle.addEventListener('click', () => {
+        const currentState = toggle.getAttribute('data-state');
+        if (currentState === 'on') {
+          toggle.setAttribute('data-state', 'off');
+          toggle.textContent = 'OFF';
+          toggle.classList.remove('is-on');
+          toggle.classList.add('is-off');
+        } else {
+          toggle.setAttribute('data-state', 'on');
+          toggle.textContent = 'ON';
+          toggle.classList.remove('is-off');
+          toggle.classList.add('is-on');
+        }
+      });
+    });
+
+    // Fully working Light Mode / Dark Mode Toggle
+    const darkModeToggle = document.getElementById('darkModeToggle');
+    darkModeToggle.addEventListener('click', () => {
+      const isLightMode = document.body.classList.toggle('light-mode');
+      if (!isLightMode) {
+        darkModeToggle.classList.remove('is-light');
+        darkModeToggle.classList.add('is-dark');
+        darkModeToggle.textContent = '🌙';
+      } else {
+        darkModeToggle.classList.remove('is-dark');
+        darkModeToggle.classList.add('is-light');
+        darkModeToggle.textContent = '☀️';
+      }
+    });
+
+    // Step sliders
+    const stepControls = document.querySelectorAll('.step-slider-control');
+    stepControls.forEach(control => {
+      const valDisplay = control.querySelector('.step-value');
+      const decreaseBtn = control.querySelector('[data-action="decrease"]');
+      const increaseBtn = control.querySelector('[data-action="increase"]');
+      
+      let currentVal = parseInt(valDisplay.textContent.split('/')[0], 10);
+      const maxVal = 5;
+
+      decreaseBtn.addEventListener('click', () => {
+        if (currentVal > 1) {
+          currentVal--;
+          valDisplay.textContent = currentVal + '/' + maxVal;
+        }
+      });
+
+      increaseBtn.addEventListener('click', () => {
+        if (currentVal < maxVal) {
+          currentVal++;
+          valDisplay.textContent = currentVal + '/' + maxVal;
+        }
+      });
+    });
+
+    // Social menu tab switching
+    const tabServerBtn = document.getElementById('tabServerBtn');
+    const tabFriendsBtn = document.getElementById('tabFriendsBtn');
+    const socialListContainer = document.getElementById('socialListContainer');
+
+    const serverPlayersHTML = `
+      <div class="social-card">
+        <div class="social-user-info">
+          <div class="social-avatar"></div>
+          <div>
+            <div class="social-name">BloxMaster99</div>
+            <div class="social-status" style="color: #16a34a;">In Dungeon</div>
+          </div>
+        </div>
+        <button class="gradient-box social-action-btn">PARTY</button>
+      </div>
+      <div class="social-card">
+        <div class="social-user-info">
+          <div class="social-avatar"></div>
+          <div>
+            <div class="social-name">RobloxianHero</div>
+            <div class="social-status" style="color: #d97706;">Lobby</div>
+          </div>
+        </div>
+        <button class="gradient-box social-action-btn">PARTY</button>
+      </div>
+      <div class="social-card">
+        <div class="social-user-info">
+          <div class="social-avatar"></div>
+          <div>
+            <div class="social-name">ShadowValkyrie</div>
+            <div class="social-status" style="color: #16a34a;">In Dungeon</div>
+          </div>
+        </div>
+        <button class="gradient-box social-action-btn">PARTY</button>
+      </div>
+    `;
+
+    const friendsListHTML = `
+      <div class="social-card">
+        <div class="social-user-info">
+          <div class="social-avatar" style="border-color: #3b82f6;"></div>
+          <div>
+            <div class="social-name">NoobSlayer2026</div>
+            <div class="social-status" style="color: #2563eb;">Playing Dungeon//Zero</div>
+          </div>
+        </div>
+        <button class="gradient-box social-action-btn" style="--base-color: #3b82f6;">JOIN</button>
+      </div>
+      <div class="social-card">
+        <div class="social-user-info">
+          <div class="social-avatar" style="border-color: #71717a;"></div>
+          <div>
+            <div class="social-name">BuildermanFan</div>
+            <div class="social-status" style="color: #71717a;">Offline</div>
+          </div>
+        </div>
+        <button class="gradient-box social-action-btn" style="--base-color: #52525b;" disabled>OFFLINE</button>
+      </div>
+      <div class="social-card">
+        <div class="social-user-info">
+          <div class="social-avatar" style="border-color: #3b82f6;"></div>
+          <div>
+            <div class="social-name">RobloxProGamer</div>
+            <div class="social-status" style="color: #2563eb;">Playing Catalog Avatar</div>
+          </div>
+        </div>
+        <button class="gradient-box social-action-btn" style="--base-color: #3b82f6;">JOIN</button>
+      </div>
+    `;
+
+    tabServerBtn.addEventListener('click', () => {
+      tabServerBtn.classList.add('active');
+      tabFriendsBtn.classList.remove('active');
+      socialListContainer.innerHTML = serverPlayersHTML;
+    });
+
+    tabFriendsBtn.addEventListener('click', () => {
+      tabFriendsBtn.classList.add('active');
+      tabServerBtn.classList.remove('active');
+      socialListContainer.innerHTML = friendsListHTML;
+    });
+  });
+</script>
+</body>
+</html>

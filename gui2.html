@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DUNGEON//ZERO — Full HUD (gui2)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* ╔══════════════════════════════════════════════════════════════╗
+       ║  DUNGEON//ZERO  —  Unified Design System                   ║
+       ║  Visual DNA: rounded · gradient · stroke · depth · chunky  ║
+       ╚══════════════════════════════════════════════════════════════╝ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, * {
+      cursor: url('icons/Cursor_Outline.png') 1 1, auto !important;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       DESIGN TOKENS  —  Single source of truth for the entire system
+    ═══════════════════════════════════════════════════════════════════ */
+    :root {
+      /* Layout */
+      --ui-size:      60px;
+      --side-w:       188px;
+      --box-size:     52px;
+
+      /* Typography */
+      --font-hud:    'Fredoka', 'Segoe UI', sans-serif;
+      --font-plus:   'Montserrat', sans-serif;
+
+      /* Surfaces */
+      --body-bg:     #181921;
+      --panel-bg:    rgba(22, 24, 36, 0.98);
+      --surface-lo:  rgba(0,0,0,.55);
+      --surface-hi:  rgba(255,255,255,.10);
+
+      /* Strokes */
+      --stroke:      #08090f;           /* universal dark stroke */
+      --stroke-w:    3px;
+      --stroke-inr:  rgba(255,255,255,.12); /* inner highlight */
+
+      /* Radius scale */
+      --r-xs:  6px;
+      --r-sm:  10px;
+      --r-md:  14px;
+      --r-lg:  18px;
+      --r-xl:  22px;
+      --r-pil: 18%;         /* pill percentage — scales with height */
+
+      /* Elevation / shadows */
+      --sh-sm: 0 3px  8px rgba(0,0,0,.5);
+      --sh-md: 0 6px 18px rgba(0,0,0,.6);
+      --sh-lg: 0 12px 36px rgba(0,0,0,.72);
+      --sh-xl: 0 20px 56px rgba(0,0,0,.82);
+
+      /* Typography */
+      --text:    #ffffff;
+      --text-dim: rgba(255,255,255,.5);
+      --text-xs:  rgba(255,255,255,.35);
+
+      /* Interaction */
+      --trans: filter .16s ease, transform .16s ease, box-shadow .16s ease;
+
+      /* ── Palette (hi = top of gradient, lo = bottom, str = stroke) ── */
+      /* coin */
+      --coin-hi: #f8d058;  --coin-lo: #8a4e04;  --coin-str: #4a2800;
+      /* gem */
+      --gem-hi:  #38d4ef;  --gem-lo:  #082a72;  --gem-str:  #04142e;
+      /* profile / info blue */
+      --blu-hi:  #6ab0ff;  --blu-lo:  #18398a;  --blu-str:  #0c1e46;
+      /* pets / success green */
+      --grn-hi:  #52e88a;  --grn-lo:  #0d5430;  --grn-str:  #072a18;
+      /* rebirth / danger red */
+      --red-hi:  #fb8080;  --red-lo:  #7c1030;  --red-str:  #42061a;
+      /* shop / amber */
+      --amb-hi:  #fcc430;  --amb-lo:  #7a4a00;  --amb-str:  #3e2400;
+      /* cosmetics / cyan */
+      --cyn-hi:  #26d9ee;  --cyn-lo:  #065e6e;  --cyn-str:  #023238;
+      /* social / indigo */
+      --ind-hi:  #8a96fa;  --ind-lo:  #2c1d6e;  --ind-str:  #150d38;
+      /* backpack / teal */
+      --tel-hi:  #30dbbf;  --tel-lo:  #0d5c4a;  --tel-str:  #063028;
+      /* loadout / violet */
+      --vio-hi:  #b090fc;  --vio-lo:  #3b1a7a;  --vio-str:  #1c0a3e;
+      /* settings / purple */
+      --pur-hi:  #c890fc;  --pur-lo:  #4a1d7a;  --pur-str:  #25093e;
+      /* neutral surface */
+      --neu-hi:  rgba(255,255,255,.13);  --neu-lo:  rgba(0,0,0,.40);  --neu-str:  rgba(0,0,0,.70);
+
+      /* Currency pill geometry */
+      --prad: var(--r-pil);
+    }
+
+    body.light-mode {
+      --body-bg:   #edf0f8;
+      --panel-bg:  rgba(240,243,252,.98);
+      --surface-lo: rgba(200,210,230,.6);
+      --surface-hi: rgba(255,255,255,.8);
+      --stroke:    #9aa8c0;
+      --stroke-w:  2px;
+      --text:      #1a1c2e;
+      --text-dim:  rgba(26,28,46,.5);
+      --text-xs:   rgba(26,28,46,.35);
+      --sh-sm: 0 3px  8px rgba(0,0,0,.14);
+      --sh-md: 0 6px 18px rgba(0,0,0,.18);
+      --sh-lg: 0 12px 36px rgba(0,0,0,.22);
+      --sh-xl: 0 20px 56px rgba(0,0,0,.28);
+    }
+
+    html, body {
+      width:100%; height:100%; overflow:hidden;
+      font-family: var(--font-hud);
+      color: var(--text);
+      background: var(--body-bg);
+      user-select: none;
+      transition: background .3s, color .3s;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       CORE MIXIN: .gpill
+       The design system's atomic unit — a rounded, gradient, stroked,
+       shadowed surface. Every component adapts this DNA.
+    ═══════════════════════════════════════════════════════════════════ */
+    .gpill {
+      --pill-hi: var(--neu-hi);
+      --pill-lo: var(--neu-lo);
+      --pill-str: var(--neu-str);
+      background: linear-gradient(to bottom, var(--pill-hi) 0%, var(--pill-lo) 100%);
+      border: var(--stroke-w) solid var(--pill-str);
+      box-shadow: var(--sh-md), inset 0 1px 0 var(--stroke-inr);
+      border-radius: var(--r-pil);
+      cursor: pointer;
+      transition: var(--trans);
+      position: relative; overflow: hidden;
+    }
+    .gpill::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(to bottom, rgba(255,255,255,.16) 0%, transparent 52%);
+      pointer-events: none; z-index: 0;
+    }
+    .gpill > * { position: relative; z-index: 1; }
+    .gpill:hover  { filter: brightness(1.10); transform: translateY(-2px); box-shadow: var(--sh-lg), inset 0 1px 0 var(--stroke-inr); }
+    .gpill:active { filter: brightness(.88); transform: translateY(1px);  box-shadow: var(--sh-sm), inset 0 1px 0 var(--stroke-inr); }
+    .gpill:disabled { opacity: .45; cursor: not-allowed; filter: none; transform: none; }
+
+    /* Colour presets — set per component */
+    .g-coin     { --pill-hi:var(--coin-hi); --pill-lo:var(--coin-lo); --pill-str:var(--coin-str); }
+    .g-gem      { --pill-hi:var(--gem-hi);  --pill-lo:var(--gem-lo);  --pill-str:var(--gem-str);  }
+    .g-profile  { --pill-hi:var(--blu-hi);  --pill-lo:var(--blu-lo);  --pill-str:var(--blu-str);  }
+    .g-pets     { --pill-hi:var(--grn-hi);  --pill-lo:var(--grn-lo);  --pill-str:var(--grn-str);  }
+    .g-rebirth  { --pill-hi:var(--red-hi);  --pill-lo:var(--red-lo);  --pill-str:var(--red-str);  }
+    .g-shop     { --pill-hi:var(--amb-hi);  --pill-lo:var(--amb-lo);  --pill-str:var(--amb-str);  }
+    .g-cosm     { --pill-hi:var(--cyn-hi);  --pill-lo:var(--cyn-lo);  --pill-str:var(--cyn-str);  }
+    .g-social   { --pill-hi:var(--ind-hi);  --pill-lo:var(--ind-lo);  --pill-str:var(--ind-str);  }
+    .g-backpack { --pill-hi:var(--tel-hi);  --pill-lo:var(--tel-lo);  --pill-str:var(--tel-str);  }
+    .g-loadout  { --pill-hi:var(--vio-hi);  --pill-lo:var(--vio-lo);  --pill-str:var(--vio-str);  }
+    .g-settings { --pill-hi:var(--pur-hi);  --pill-lo:var(--pur-lo);  --pill-str:var(--pur-str);  }
+    .g-coin-btn { --pill-hi:#f8b840;  --pill-lo:#a34800;  --pill-str:#5a2800; }
+    .g-gem-btn  { --pill-hi:#46c8fa;  --pill-lo:#0c4090;  --pill-str:#061e46; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       CANVAS
+    ═══════════════════════════════════════════════════════════════════ */
+    .canvas {
+      position: relative; width: 100vw; height: 100vh;
+      min-width: 1100px; min-height: 680px;
+    }
+    /* subtle dungeon grid overlay */
+    .canvas::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background:
+        repeating-linear-gradient(0deg,   transparent, transparent 59px, rgba(255,255,255,.012) 60px),
+        repeating-linear-gradient(90deg,  transparent, transparent 59px, rgba(255,255,255,.012) 60px);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       SLOTS  — inventory squares
+       Adapted pill DNA: recessed/inset feel (darker top = sunken)
+    ═══════════════════════════════════════════════════════════════════ */
+    .slot {
+      background: linear-gradient(to bottom, rgba(0,0,0,.45) 0%, rgba(0,0,0,.25) 100%);
+      border: var(--stroke-w) solid var(--stroke);
+      border-radius: var(--r-sm);
+      /* inset shadow gives recessed depth — opposite of pill's raised look */
+      box-shadow: inset 0 2px 6px rgba(0,0,0,.6), inset 0 -1px 0 rgba(255,255,255,.04),
+                  0 1px 3px rgba(0,0,0,.4);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 8px; color: var(--text-xs); font-weight: 700;
+      text-transform: uppercase; cursor: pointer;
+      transition: var(--trans);
+      position: relative; overflow: hidden;
+    }
+    .slot:hover  { border-color: rgba(255,255,255,.25); box-shadow: inset 0 2px 6px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.1); filter: brightness(1.15); }
+    .slot:active { filter: brightness(.85); }
+    body.light-mode .slot {
+      background: linear-gradient(to bottom, rgba(180,190,215,.4), rgba(200,210,235,.6));
+      border-color: rgba(120,140,180,.5); color: rgba(30,40,70,.4);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.1);
+    }
+    .slot svg { width: 56%; height: 56%; opacity: .55; position: relative; z-index: 1; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       TOP BAR  — panel-level container
+    ═══════════════════════════════════════════════════════════════════ */
+    .topbar {
+      position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 6px; padding: 5px 6px;
+      background: linear-gradient(to bottom, #2e3248 0%, #1c1e2c 100%);
+      border: 3px solid #08090e;
+      border-radius: var(--r-xl);
+      box-shadow: var(--sh-lg), inset 0 1px 0 rgba(255,255,255,.07);
+      z-index: 10;
+      overflow: hidden;
+    }
+    .topbar::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(to bottom, rgba(255,255,255,.16) 0%, transparent 52%);
+      pointer-events: none; z-index: 0;
+    }
+    .topbar > * { position: relative; z-index: 1; }
+    body.light-mode .topbar {
+      background: linear-gradient(to bottom,#dce4f4,#c8d4ec);
+      border-color: rgba(120,140,180,.5);
+    }
+
+    .top-item {
+      width: var(--side-w); height: var(--ui-size);
+      display: flex; align-items: center; gap: 10px; padding: 0 12px;
+      font-size: 12px; white-space: nowrap;
+    }
+    .top-item.sq {
+      width: var(--ui-size); padding: 0;
+      justify-content: center; flex-direction: column; gap: 2px;
+    }
+    .lbl {
+      font-size: 9px; text-transform: uppercase;
+      letter-spacing: .12em; opacity: .65; font-weight: 600;
+    }
+    .val {
+      font-family: var(--font-hud); font-weight: 800; font-size: 14px;
+      background: linear-gradient(to bottom, #fff, var(--pill-hi));
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter:
+        drop-shadow(-.9px -.9px 0 rgba(0,0,0,.65))
+        drop-shadow( .9px -.9px 0 rgba(0,0,0,.65))
+        drop-shadow(-.9px  .9px 0 rgba(0,0,0,.65))
+        drop-shadow( .9px  .9px 0 rgba(0,0,0,.65))
+        drop-shadow(0 1px 2px rgba(0,0,0,.5));
+    }
+    body.light-mode .val { -webkit-text-fill-color: var(--text); filter: none; }
+
+    /* Avatar circles — raised pill treatment on a circle */
+    .av {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .av svg { width: 16px; height: 16px; opacity: .85; }
+    .av img { width: 24px; height: 24px; opacity: .85; object-fit: contain; }
+    /* Player + Party + Level circles sized up 50% beyond the shared .av default */
+    #topProfileBtn .av, .top-item.g-social .av, .top-item.g-pets .av {
+      width: 45px; height: 45px;
+    }
+    #topProfileBtn .av img, .top-item.g-social .av img, .top-item.g-pets .av img {
+      width: 36px; height: 36px;
+    }
+
+    /* Party pips — small pill circles */
+    .party-row { display: flex; gap: 3px; }
+    .ppip {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: linear-gradient(to bottom, rgba(255,255,255,.18), rgba(0,0,0,.2));
+      border: 2px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.15);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ppip svg { width: 11px; height: 11px; opacity: .8; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       LEFT NAV  — icon buttons
+    ═══════════════════════════════════════════════════════════════════ */
+    .left-menu {
+      position: absolute; left: 20px; top: 50%; transform: translateY(-50%);
+      display: grid; grid-template-columns: repeat(2, var(--ui-size)); gap: 8px;
+      z-index: 10;
+    }
+    .mbtn {
+      width: var(--ui-size); height: var(--ui-size);
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 5px; color: #fff;
+    }
+    .mbtn .mico { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+    .mbtn .mico svg { width: 100%; height: 100%; opacity: .92; }
+    .mbtn .mico img { width: 100%; height: 100%; opacity: .92; object-fit: contain; }
+    .mbtn span {
+      font-family: var(--font-hud); font-size: 8px; font-weight: 800; letter-spacing: .04em;
+      background: linear-gradient(to bottom, #fff, var(--pill-hi));
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter:
+        drop-shadow(-.6px -.6px 0 rgba(0,0,0,.65))
+        drop-shadow( .6px -.6px 0 rgba(0,0,0,.65))
+        drop-shadow(-.6px  .6px 0 rgba(0,0,0,.65))
+        drop-shadow( .6px  .6px 0 rgba(0,0,0,.65))
+        drop-shadow(0 1px 2px rgba(0,0,0,.5));
+    }
+    body.light-mode .mbtn span { -webkit-text-fill-color: #fff; filter: none; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       RIGHT COLUMN  — stacked pill stack
+    ═══════════════════════════════════════════════════════════════════ */
+    .right-col {
+      position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+      display: flex; flex-direction: column; gap: 8px;
+      align-items: flex-end; z-index: 10;
+    }
+
+    /* ── CURRENCY PILLS ──
+       Uses the shared .gpill mixin (same gradient/stroke/sheen as every
+       other pill in the system) — .c-pill only adds sizing + hover. */
+    .c-pill {
+      height: var(--ui-size); width: var(--side-w);
+      display: flex; align-items: center;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .c-pill:hover { transform: translateX(-3px); }
+
+    /* icon */
+    .c-icon {
+      position: relative; z-index: 3; flex-shrink: 0;
+      height: 76%; aspect-ratio: 1; margin-left: 7%;
+      display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 2px 5px rgba(0,0,0,.65));
+    }
+    .c-icon svg { width: 100%; height: 100%; }
+    .c-icon img { width: 100%; height: 100%; object-fit: contain; }
+
+    /* amount text — gradient fill matching pill palette (same formula everywhere) */
+    .c-amt {
+      position: relative; z-index: 2; flex: 1;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-hud); font-weight: 800;
+      font-size: clamp(12px, 2.2vh, 24px); line-height: 1;
+      background: linear-gradient(to bottom, #fff, var(--pill-hi));
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter:
+        drop-shadow(-1.3px -1.3px 0 rgba(0,0,0,.65))
+        drop-shadow( 1.3px -1.3px 0 rgba(0,0,0,.65))
+        drop-shadow(-1.3px  1.3px 0 rgba(0,0,0,.65))
+        drop-shadow( 1.3px  1.3px 0 rgba(0,0,0,.65))
+        drop-shadow(0 1px 2px rgba(0,0,0,.5));
+    }
+    .c-add { display: none; }
+
+    /* ── RESOURCE PILLS (Social / Backpack / Loadout) ── */
+    .res-pill {
+      width: var(--side-w); height: var(--ui-size);
+      padding: 0 12px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .res-pill:hover { transform: translateX(-3px); }
+
+    /* icon circle inside resource pill — raised circle */
+    .ri {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .ri svg { width: 15px; height: 15px; opacity: .92; }
+    .ri img { width: 24px; height: 24px; opacity: .92; object-fit: contain; }
+    /* Social + Loadout + Backpack circles sized up 50% beyond the shared .ri default */
+    #btn-social .ri, #btn-loadout .ri, #btn-backpack .ri {
+      width: 45px; height: 45px;
+    }
+    #btn-social .ri img, #btn-loadout .ri img, #btn-backpack .ri img {
+      width: 36px; height: 36px;
+    }
+
+    /* gradient text label — same formula as the coin/gem amount text */
+    .rn {
+      font-family: var(--font-hud); font-size: 13px; font-weight: 800;
+      background: linear-gradient(to bottom, #fff, var(--pill-hi));
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter:
+        drop-shadow(-.9px -.9px 0 rgba(0,0,0,.65))
+        drop-shadow( .9px -.9px 0 rgba(0,0,0,.65))
+        drop-shadow(-.9px  .9px 0 rgba(0,0,0,.65))
+        drop-shadow( .9px  .9px 0 rgba(0,0,0,.65))
+        drop-shadow(0 1px 2px rgba(0,0,0,.5));
+    }
+    body.light-mode .rn { -webkit-text-fill-color: var(--text); -webkit-text-stroke: 0; filter: none; }
+
+    /* thin separator between currency and nav pills */
+    .col-divider {
+      width: 80%; height: 2px;
+      background: linear-gradient(to right, transparent, rgba(255,255,255,.14), transparent);
+      border-radius: 1px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       BOTTOM HUD
+    ═══════════════════════════════════════════════════════════════════ */
+    .bottom-hud {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: flex-end; gap: 14px; z-index: 10;
+    }
+    .bars { display: flex; flex-direction: column; gap: 5px; }
+
+    /* Health / mana bars — pill track + dimensional fill */
+    .bar {
+      width: 264px; height: 22px; border-radius: 11px;
+      border: 3px solid var(--stroke);
+      background: rgba(0,0,0,.6);
+      box-shadow: var(--sh-sm), inset 0 2px 5px rgba(0,0,0,.55);
+      position: relative; overflow: hidden;
+    }
+    .bar-fill {
+      position: absolute; top: 0; left: 0; height: 100%; border-radius: 8px;
+    }
+    /* top-lighter on the fill itself — pill DNA on bar fill */
+    .bar-fill::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(to bottom, rgba(255,255,255,.2) 0%, transparent 55%);
+    }
+    .health .bar-fill { background: linear-gradient(to bottom, #fb8888, #8f1020); width: 78%; }
+    .mana   .bar-fill { background: linear-gradient(to bottom, #62aafc, #1a3490); width: 61%; }
+    .bar-txt {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; font-weight: 800; letter-spacing: .04em;
+      color: rgba(255,255,255,.92); text-shadow: 0 1px 3px rgba(0,0,0,.9);
+    }
+    .ability-bar { display: flex; gap: 7px; }
+    .ab-slot { width: var(--box-size); height: var(--box-size); }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       PANELS  — large layered surface
+       Adapted DNA: large radius, deep shadow, panel-specific gradient header
+    ═══════════════════════════════════════════════════════════════════ */
+    .panels {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none; z-index: 50;
+    }
+    .panel {
+      display: none; flex-direction: column;
+      width: 520px; max-height: 80vh;
+      background: var(--panel-bg);
+      border: 3px solid var(--stroke);
+      border-radius: var(--r-xl);
+      box-shadow: var(--sh-xl), inset 0 1px 0 rgba(255,255,255,.055);
+      overflow: hidden;
+      animation: panelIn .18s ease;
+      pointer-events: all;
+    }
+    .panel.open { display: flex; }
+    @keyframes panelIn { from { opacity:0; transform:scale(.95) } to { opacity:1; transform:scale(1) } }
+    body.light-mode .panel { border-color: rgba(130,150,190,.4); }
+
+    /* Panel header — full-width gpill-style gradient banner */
+    .panel-head {
+      padding: 0 14px; height: 50px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+      background: var(--ph-grad);
+      border-bottom: 3px solid var(--ph-stroke);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.14),
+                  inset 0 -1px 0 rgba(0,0,0,.2);
+      position: relative; overflow: hidden;
+    }
+    .panel-head::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(to bottom, rgba(255,255,255,.16) 0%, transparent 52%);
+      pointer-events: none; z-index: 0;
+    }
+    .panel-head > * { position: relative; z-index: 1; }
+    /* Each panel header uses its own color identity */
+    .ph-profile   { --ph-grad: linear-gradient(to bottom,var(--blu-hi),var(--blu-lo));   --ph-stroke:var(--blu-str); }
+    .ph-rebirth   { --ph-grad: linear-gradient(to bottom,var(--red-hi),var(--red-lo));   --ph-stroke:var(--red-str); }
+    .ph-pets      { --ph-grad: linear-gradient(to bottom,var(--grn-hi),var(--grn-lo));   --ph-stroke:var(--grn-str); }
+    .ph-shop      { --ph-grad: linear-gradient(to bottom,var(--amb-hi),var(--amb-lo));   --ph-stroke:var(--amb-str); }
+    .ph-social    { --ph-grad: linear-gradient(to bottom,var(--ind-hi),var(--ind-lo));   --ph-stroke:var(--ind-str); }
+    .ph-settings  { --ph-grad: linear-gradient(to bottom,var(--pur-hi),var(--pur-lo));   --ph-stroke:var(--pur-str); }
+    .ph-backpack  { --ph-grad: linear-gradient(to bottom,var(--tel-hi),var(--tel-lo));   --ph-stroke:var(--tel-str); }
+    .ph-loadout   { --ph-grad: linear-gradient(to bottom,var(--vio-hi),var(--vio-lo));   --ph-stroke:var(--vio-str); }
+    .ph-cosmetics { --ph-grad: linear-gradient(to bottom,var(--cyn-hi),var(--cyn-lo));   --ph-stroke:var(--cyn-str); }
+
+    .panel-title {
+      font-size: 14px; font-weight: 900; text-transform: uppercase;
+      letter-spacing: .08em; color: #fff;
+      text-shadow: 0 1px 4px rgba(0,0,0,.6);
+    }
+
+    /* Close button — compact danger pill */
+    .panel-x {
+      width: 28px; height: 28px; border-radius: var(--r-sm);
+      background: linear-gradient(to bottom, #f27070, #8a1428);
+      border: 3px solid #42060e;
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.18);
+      color: #fff; font-size: 16px; line-height: 1;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: var(--trans);
+    }
+    .panel-x:hover  { filter: brightness(1.18); transform: scale(1.1); }
+    .panel-x:active { filter: brightness(.85); transform: scale(.96); }
+    .panel-x img { width: 16px; height: 16px; object-fit: contain; }
+
+    .panel-body {
+      flex: 1; overflow-y: auto; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .panel-body::-webkit-scrollbar { width: 3px; }
+    .panel-body::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,.12); border-radius: 3px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       CARD SURFACE  (.pcard) — raised panel sub-card
+       Lighter than panel bg, same pill DNA at card scale
+    ═══════════════════════════════════════════════════════════════════ */
+    .pcard {
+      border-radius: var(--r-md);
+      background: linear-gradient(to bottom, rgba(255,255,255,.09), rgba(0,0,0,.22));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.08);
+      padding: var(--pc-pad, 12px 14px);
+      position: relative; overflow: hidden;
+    }
+    .pcard::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(to bottom, rgba(255,255,255,.07) 0%, transparent 48%);
+      pointer-events: none;
+    }
+    body.light-mode .pcard {
+      background: rgba(255,255,255,.65); border-color: rgba(120,150,200,.3);
+    }
+
+    /* Label text above sections */
+    .sec-header {
+      padding: 4px 10px; border-radius: var(--r-sm); font-size: 10px;
+      font-weight: 900; text-transform: uppercase; letter-spacing: .09em;
+      color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5);
+      background: var(--sh-grad);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       PROFILE PANEL
+    ═══════════════════════════════════════════════════════════════════ */
+    .profile-hero { display: flex; align-items: center; gap: 14px; }
+    .prof-av-ring {
+      width: 62px; height: 62px; border-radius: 50%;
+      background: linear-gradient(to bottom, var(--blu-hi), var(--blu-lo));
+      border: 3px solid var(--blu-str);
+      box-shadow: var(--sh-md), inset 0 1px 0 rgba(255,255,255,.18);
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    }
+    .prof-av-ring svg { width: 32px; height: 32px; opacity: .88; }
+    .prof-name  { font-size: 16px; font-weight: 900; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+    .prof-title { font-size: 9px; text-transform: uppercase; letter-spacing: .1em; opacity: .6; margin-top: 2px; }
+
+    /* stat tiles — compact raised cards */
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .stat-tile {
+      border-radius: var(--r-sm); padding: 8px 6px; text-align: center;
+      background: linear-gradient(to bottom, rgba(255,255,255,.10), rgba(0,0,0,.30));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.09);
+      transition: var(--trans);
+    }
+    .stat-tile:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    body.light-mode .stat-tile { background: rgba(255,255,255,.65); border-color: rgba(120,150,200,.3); }
+    .st-lbl {
+      font-size: 7.5px; text-transform: uppercase; letter-spacing: .1em;
+      opacity: .55; margin-bottom: 3px;
+    }
+    .st-val {
+      font-size: 15px; font-weight: 900; color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,.4);
+    }
+    body.light-mode .st-val { color: var(--text); text-shadow: none; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       REBIRTH PANEL
+    ═══════════════════════════════════════════════════════════════════ */
+    .rebirth-banner {
+      padding: 14px; border-radius: var(--r-md); text-align: center;
+      background: linear-gradient(to bottom, rgba(251,128,128,.28), rgba(100,12,36,.4));
+      border: 3px solid var(--red-str);
+      box-shadow: var(--sh-md), inset 0 1px 0 rgba(255,255,255,.1);
+    }
+    .rebirth-banner h3 { font-size: 15px; font-weight: 900; margin-bottom: 5px; color: #fca5a5; }
+    .rebirth-banner p  { font-size: 10px; opacity: .75; line-height: 1.55; }
+
+    .perk-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 12px; border-radius: var(--r-sm);
+      background: linear-gradient(to bottom, rgba(251,128,128,.12), rgba(0,0,0,.28));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.06);
+    }
+    .perk-name { font-size: 11px; font-weight: 700; }
+    .perk-val  { font-size: 11px; font-weight: 800; color: #4ade80; }
+
+    .rebirth-cta {
+      width: 100%; padding: 11px; border-radius: var(--r-md); border: none;
+      cursor: pointer; font-family: var(--font-hud); font-size: 13px;
+      font-weight: 900; letter-spacing: .07em; color: #fff;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       PETS PANEL
+    ═══════════════════════════════════════════════════════════════════ */
+    .pets-toolbar { display: flex; align-items: center; justify-content: space-between; }
+    .equipped-lbl { font-size: 11px; font-weight: 700; }
+    .mini-acts { display: flex; gap: 6px; }
+    .act-btn {
+      padding: 5px 10px; border-radius: var(--r-sm); border: none;
+      cursor: pointer; font-family: var(--font-hud);
+      font-size: 10px; font-weight: 800; color: #fff;
+    }
+
+    .pets-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .pet-card {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 8px 4px; border-radius: var(--r-md);
+      background: linear-gradient(to bottom, rgba(255,255,255,.09), rgba(0,0,0,.32));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.07);
+      cursor: pointer; transition: var(--trans);
+      position: relative; overflow: hidden;
+    }
+    .pet-card::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(255,255,255,.08) 0%, transparent 52%);
+    }
+    .pet-card:hover  { filter: brightness(1.12); transform: translateY(-2px); box-shadow: var(--sh-md); }
+    .pet-card:active { filter: brightness(.88); transform: translateY(0); }
+    .pet-card.on {
+      background: linear-gradient(to bottom, rgba(74,222,128,.25), rgba(74,222,128,.06)) !important;
+      border-color: #2a7040 !important;
+      box-shadow: var(--sh-sm), 0 0 0 1px rgba(74,222,128,.25), inset 0 1px 0 rgba(255,255,255,.1) !important;
+    }
+    body.light-mode .pet-card { background: rgba(255,255,255,.6); border-color: rgba(120,150,200,.3); }
+    .pet-slot { width: var(--box-size); height: var(--box-size); }
+    .pet-nm   { font-size: 9px; font-weight: 800; text-align: center; }
+    .pet-buf  { font-size: 9px; font-weight: 700; color: #f5c842; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       SHOP PANEL
+    ═══════════════════════════════════════════════════════════════════ */
+    .shop-wrap { display: flex; flex: 1; overflow: hidden; }
+
+    .shop-sidebar {
+      display: flex; flex-direction: column;
+      width: 118px; flex-shrink: 0; align-self: stretch;
+      padding: 8px 6px; gap: 5px;
+      background: linear-gradient(to bottom, rgba(255,255,255,.04), rgba(0,0,0,.18));
+      border-right: 3px solid var(--stroke);
+    }
+    body.light-mode .shop-sidebar { background: rgba(200,215,240,.3); border-color: rgba(120,150,200,.4); }
+
+    /* Shop sidebar tabs — pill treatment fills full height */
+    .shop-tab {
+      flex: 1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      border-radius: var(--r-pil);
+      border: 3px solid var(--stroke);
+      background: linear-gradient(to bottom, rgba(255,255,255,.09), rgba(0,0,0,.3));
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.07);
+      font-family: var(--font-hud); font-size: 10px; font-weight: 800;
+      color: var(--text-dim); cursor: pointer;
+      transition: var(--trans); position: relative; overflow: hidden;
+    }
+    .shop-tab::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(255,255,255,.08) 0%, transparent 55%);
+    }
+    .shop-tab > * { position: relative; z-index: 1; }
+    .shop-tab:hover { filter: brightness(1.14); transform: translateX(2px); color: var(--text); }
+    .shop-tab.active {
+      background: linear-gradient(to bottom, var(--tab-hi), var(--tab-lo));
+      border-color: var(--tab-str);
+      color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5);
+      box-shadow: var(--sh-md), inset 0 1px 0 rgba(255,255,255,.2);
+    }
+    .shop-tab .tab-icon { font-size: 18px; line-height: 1; }
+
+    /* Per-tab colors */
+    .shop-tab[data-shop="shop-cg"]     { --tab-hi:var(--coin-hi); --tab-lo:var(--coin-lo); --tab-str:var(--coin-str); }
+    .shop-tab[data-shop="shop-cos"]    { --tab-hi:var(--cyn-hi);  --tab-lo:var(--cyn-lo);  --tab-str:var(--cyn-str);  }
+    .shop-tab[data-shop="shop-eggs"]   { --tab-hi:var(--grn-hi);  --tab-lo:var(--grn-lo);  --tab-str:var(--grn-str);  }
+    .shop-tab[data-shop="shop-passes"] { --tab-hi:var(--amb-hi);  --tab-lo:var(--amb-lo);  --tab-str:var(--amb-str);  }
+    body.light-mode .shop-tab { background: rgba(255,255,255,.55); border-color: rgba(120,150,200,.4); color: rgba(30,40,70,.55); }
+
+    .shop-content {
+      flex: 1; overflow-y: auto; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .shop-content::-webkit-scrollbar { width: 3px; }
+    .shop-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 3px; }
+    .row-lbl {
+      font-size: 10px; font-weight: 900; text-transform: uppercase;
+      letter-spacing: .1em; opacity: .55;
+    }
+    .shop-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+    /* Shop item card — compact raised card */
+    .shop-card {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 7px 4px; border-radius: var(--r-sm);
+      background: linear-gradient(to bottom, rgba(255,255,255,.10), rgba(0,0,0,.30));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.08);
+      transition: var(--trans); position: relative; overflow: hidden;
+      cursor: pointer;
+    }
+    .shop-card::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(255,255,255,.08) 0%, transparent 50%);
+    }
+    .shop-card > * { position: relative; z-index: 1; }
+    .shop-card:hover { filter: brightness(1.12); transform: translateY(-2px); box-shadow: var(--sh-md); }
+    .shop-card:active { filter: brightness(.88); transform: translateY(0); }
+    body.light-mode .shop-card { background: rgba(255,255,255,.65); border-color: rgba(120,150,200,.3); }
+    .sc-title { font-size: 8px; font-weight: 800; text-align: center; opacity: .8; }
+    .sc-slot  { width: var(--box-size); height: var(--box-size); }
+    .buy-btn {
+      width: 100%; padding: 4px; border-radius: var(--r-xs); border: none;
+      cursor: pointer; font-family: var(--font-hud); font-size: 8px; font-weight: 800; color: #fff;
+    }
+
+    /* Featured item cards */
+    .feat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .feat-card {
+      display: flex; gap: 8px; align-items: center; padding: 10px;
+      border-radius: var(--r-md);
+      background: linear-gradient(to bottom, rgba(255,255,255,.10), rgba(0,0,0,.28));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-md), inset 0 1px 0 rgba(255,255,255,.09);
+    }
+    body.light-mode .feat-card { background: rgba(255,255,255,.65); border-color: rgba(120,150,200,.3); }
+    .feat-slot { width: var(--box-size); height: var(--box-size); flex-shrink: 0; }
+    .feat-info { display: flex; flex-direction: column; gap: 4px; }
+    .feat-name { font-size: 11px; font-weight: 900; }
+    .feat-desc { font-size: 8px; opacity: .6; line-height: 1.45; }
+
+    /* Small grid cards */
+    .sm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .sm-card {
+      display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px;
+      border-radius: var(--r-sm);
+      background: linear-gradient(to bottom, rgba(255,255,255,.09), rgba(0,0,0,.30));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.07);
+    }
+    body.light-mode .sm-card { background: rgba(255,255,255,.65); border-color: rgba(120,150,200,.3); }
+    .sm-slot { width: var(--box-size); height: var(--box-size); }
+    .sm-name { font-size: 8px; font-weight: 800; text-align: center; }
+
+    /* Pass cards */
+    .passes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pass-card {
+      display: flex; gap: 8px; align-items: center; padding: 10px;
+      border-radius: var(--r-md);
+      background: linear-gradient(to bottom, rgba(255,255,255,.10), rgba(0,0,0,.28));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-md), inset 0 1px 0 rgba(255,255,255,.08);
+    }
+    body.light-mode .pass-card { background: rgba(255,255,255,.65); border-color: rgba(120,150,200,.3); }
+    .pass-slot { width: var(--box-size); height: var(--box-size); flex-shrink: 0; }
+    .pass-info { display: flex; flex-direction: column; gap: 3px; }
+    .pass-nm { font-size: 11px; font-weight: 900; }
+    .pass-dc { font-size: 8px; opacity: .6; line-height: 1.4; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       SOCIAL PANEL
+    ═══════════════════════════════════════════════════════════════════ */
+    .soc-tabs { display: flex; gap: 5px; margin-bottom: 2px; }
+    .soc-tab {
+      flex: 1; padding: 7px; border-radius: var(--r-pil); cursor: pointer;
+      font-family: var(--font-hud); font-size: 10px; font-weight: 800;
+      color: var(--text-dim);
+      background: linear-gradient(to bottom, rgba(255,255,255,.09), rgba(0,0,0,.28));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.07);
+      transition: var(--trans); text-align: center;
+    }
+    .soc-tab:hover  { filter: brightness(1.12); transform: translateY(-1px); }
+    .soc-tab:active { filter: brightness(.88); transform: translateY(0); }
+    .soc-tab.active {
+      background: linear-gradient(to bottom, var(--ind-hi), var(--ind-lo));
+      border-color: var(--ind-str);
+      color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5);
+      box-shadow: var(--sh-md), inset 0 1px 0 rgba(255,255,255,.18);
+    }
+
+    .soc-list { display: flex; flex-direction: column; gap: 7px; }
+    .soc-card {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 12px; border-radius: var(--r-md);
+      background: linear-gradient(to bottom, rgba(255,255,255,.08), rgba(0,0,0,.24));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.07);
+    }
+    body.light-mode .soc-card { background: rgba(255,255,255,.65); border-color: rgba(120,150,200,.3); }
+    .soc-user { display: flex; align-items: center; gap: 10px; }
+    .soc-av {
+      width: 32px; height: 32px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .soc-av svg { width: 16px; height: 16px; opacity: .82; }
+    .soc-av img { width: 16px; height: 16px; opacity: .82; object-fit: contain; }
+    .soc-nm { font-size: 12px; font-weight: 700; }
+    .soc-st { font-size: 9px; opacity: .75; }
+    .soc-act {
+      padding: 5px 10px; border-radius: var(--r-sm); border: none;
+      cursor: pointer; font-family: var(--font-hud); font-size: 9px; font-weight: 800; color: #fff;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       SETTINGS PANEL
+    ═══════════════════════════════════════════════════════════════════ */
+    .set-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: var(--r-md);
+      background: linear-gradient(to bottom, rgba(255,255,255,.08), rgba(0,0,0,.24));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.06);
+    }
+    body.light-mode .set-row { background: rgba(255,255,255,.65); border-color: rgba(120,150,200,.3); }
+    .set-lbl { font-size: 12px; font-weight: 700; }
+
+    /* Toggle — compact pill switch */
+    .tog {
+      padding: 5px 14px; border-radius: 999px; cursor: pointer;
+      font-family: var(--font-hud); font-size: 10px; font-weight: 800;
+      transition: var(--trans); position: relative; overflow: hidden;
+    }
+    .tog::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(255,255,255,.14) 0%, transparent 55%);
+    }
+    .tog:hover  { filter: brightness(1.12); transform: scale(1.05); }
+    .tog:active { filter: brightness(.88); transform: scale(.97); }
+    .tog.on {
+      background: linear-gradient(to bottom, var(--grn-hi), var(--grn-lo));
+      border: 3px solid var(--grn-str);
+      color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.2);
+    }
+    .tog.off {
+      background: linear-gradient(to bottom, rgba(255,255,255,.12), rgba(0,0,0,.32));
+      border: 3px solid var(--stroke);
+      color: var(--text-dim);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.06);
+    }
+
+    /* Step controls — small pill buttons */
+    .step-ctrl { display: flex; align-items: center; gap: 6px; }
+    .step-sm {
+      width: 24px; height: 24px; border-radius: var(--r-xs); cursor: pointer;
+      background: linear-gradient(to bottom, rgba(255,255,255,.14), rgba(0,0,0,.32));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.1);
+      color: var(--text); font-size: 14px; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      transition: var(--trans);
+    }
+    .step-sm:hover  { filter: brightness(1.2); transform: scale(1.08); }
+    .step-sm:active { filter: brightness(.85); transform: scale(.94); }
+    body.light-mode .step-sm { background: rgba(255,255,255,.7); border-color: rgba(120,150,200,.4); color: var(--text); }
+    .step-v { font-size: 11px; font-weight: 700; min-width: 28px; text-align: center; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       BACKPACK PANEL
+    ═══════════════════════════════════════════════════════════════════ */
+    .bp-toolbar { display: flex; align-items: center; justify-content: space-between; }
+
+    /* Dropdown — inset pill */
+    .bp-sel {
+      padding: 5px 10px; border-radius: var(--r-sm);
+      background: linear-gradient(to bottom, rgba(0,0,0,.4), rgba(0,0,0,.25));
+      border: 3px solid var(--stroke);
+      box-shadow: inset 0 2px 5px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.04);
+      color: var(--text); font-family: var(--font-hud); font-size: 10px; font-weight: 700;
+    }
+    body.light-mode .bp-sel { background: rgba(255,255,255,.75); border-color: rgba(120,150,200,.4); color: var(--text); }
+    .bp-cap { font-size: 10px; font-weight: 700; opacity: .6; }
+
+    .bp-layout { display: flex; gap: 10px; }
+    .bp-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; flex: 1; }
+    .bp-slot { width: 100%; aspect-ratio: 1; }
+
+    /* Forge box — amber-tinted panel card */
+    .forge-box {
+      width: 128px; flex-shrink: 0;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 10px; border-radius: var(--r-lg);
+      background: linear-gradient(to bottom, rgba(251,191,36,.15), rgba(0,0,0,.40));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-md), inset 0 1px 0 rgba(255,255,255,.07);
+    }
+    .forge-ttl  { font-size: 10px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: #f5c842; }
+    .forge-tiers{ font-size: 8px; text-align: center; line-height: 1.7; opacity: .8; }
+    .forge-hint { font-size: 7.5px; opacity: .5; text-align: center; }
+    .forge-inp  { display: grid; grid-template-columns: repeat(3,1fr); gap: 3px; width: 100%; }
+    .forge-sl   { width: 100%; aspect-ratio: 1; }
+    .forge-arr  { font-size: 13px; opacity: .55; }
+    .forge-out  { width: var(--box-size); height: var(--box-size); border-color: rgba(251,191,36,.5) !important; }
+    .forge-btn {
+      width: 100%; padding: 5px; border-radius: var(--r-sm); border: none;
+      cursor: pointer; font-family: var(--font-hud); font-size: 10px; font-weight: 900; color: #fff;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       LOADOUT PANEL
+    ═══════════════════════════════════════════════════════════════════ */
+    .lo-wrap   { display: flex; gap: 12px; height: 100%; }
+    .lo-left   { display: flex; flex-direction: column; gap: 8px; }
+    .equip-row { display: flex; gap: 6px; align-items: flex-start; }
+    .trinkets  { display: flex; flex-direction: column; gap: 6px; }
+    .eq-slot   { width: var(--box-size); height: var(--box-size); }
+
+    .av-area {
+      position: relative; width: 130px; height: 140px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .arm-abs   { position: absolute; width: 40px; height: 40px; }
+    .arm-helm  { top: 0;   left: -4px; }
+    .arm-legs  { top: 50%; left: -4px; transform: translateY(-50%); }
+    .arm-chest { top: 20%; right: -4px; }
+    .arm-boots { bottom: 0; right: -4px; }
+
+    .lo-bottom { display: flex; gap: 6px; align-items: center; }
+    .wpn-slot  { width: var(--box-size); height: var(--box-size); }
+    .ab-slots  { display: flex; gap: 4px; }
+    .lo-right  { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+    .stats-hd  {
+      font-size: 10px; font-weight: 900; text-transform: uppercase;
+      letter-spacing: .1em; opacity: .6;
+    }
+    .stats-list {
+      display: flex; flex-direction: column; gap: 3px;
+      overflow-y: auto; flex: 1;
+    }
+    .stats-list::-webkit-scrollbar { width: 3px; }
+    .stats-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 3px; }
+
+    /* Stat rows — alternating tinted surfaces */
+    .stat-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 5px 9px; border-radius: var(--r-sm); font-size: 10px;
+      background: linear-gradient(to bottom, rgba(255,255,255,.08), rgba(0,0,0,.22));
+      border: 2px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    .stat-row:nth-child(even) {
+      background: linear-gradient(to bottom, rgba(96,165,250,.14), rgba(26,52,138,.25));
+      border-color: rgba(26,52,138,.5);
+    }
+    body.light-mode .stat-row            { background: rgba(255,255,255,.7); border-color: rgba(120,150,200,.3); }
+    body.light-mode .stat-row:nth-child(even) { background: rgba(210,225,255,.7); }
+    .stat-v { font-weight: 800; color: #72b5ff; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       COSMETICS PANEL  — 3D rotating character
+    ═══════════════════════════════════════════════════════════════════ */
+    .cos-wrap { display: flex; gap: 12px; height: 100%; }
+
+    .cos-stage {
+      width: 118px; flex-shrink: 0;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 12px 8px; border-radius: var(--r-lg);
+      background: linear-gradient(to bottom, rgba(38,217,238,.20), rgba(4,50,56,.50));
+      border: 3px solid var(--cyn-str);
+      box-shadow: var(--sh-md), inset 0 1px 0 rgba(255,255,255,.12);
+    }
+    .cos-stage-lbl {
+      font-size: 8px; text-transform: uppercase; letter-spacing: .1em;
+      color: var(--cyn-hi); opacity: .8;
+    }
+
+    /* 3D scene */
+    .scene-3d {
+      width: 90px; height: 160px;
+      perspective: 280px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .char-3d {
+      transform-style: preserve-3d;
+      animation: rotateY 5s linear infinite;
+      position: relative; margin-top: 20px;
+    }
+    @keyframes rotateY {
+      from { transform: rotateY(0deg); }
+      to   { transform: rotateY(360deg); }
+    }
+    .blk { position: absolute; transform-style: preserve-3d; }
+
+    /* HEAD */
+    .head { width:20px; height:20px; top:-65px; left:-10px; }
+    .head .f { position:absolute; width:20px; height:20px; border-radius:2px; }
+    .head .front  { background:#d6d3ca; transform:translateZ(10px); }
+    .head .back   { background:#b8b5ae; transform:rotateY(180deg) translateZ(10px); }
+    .head .left   { background:#c8c5be; transform:rotateY(-90deg) translateZ(10px); }
+    .head .right  { background:#c8c5be; transform:rotateY(90deg) translateZ(10px); }
+    .head .top    { background:#e0ddd8; transform:rotateX(90deg) translateZ(10px); }
+    .head .bottom { background:#aaa79f; transform:rotateX(-90deg) translateZ(10px); }
+    .eye { position:absolute; width:4px; height:5px; background:#1f2937; border-radius:1px; top:7px; }
+    .eye.l { left:4px; } .eye.r { right:4px; }
+
+    /* TORSO */
+    .torso { width:18px; height:24px; top:-42px; left:-9px; }
+    .torso .f { position:absolute; }
+    .torso .front  { width:18px;height:24px;background:#4b5563;transform:translateZ(5px);border-radius:2px; }
+    .torso .back   { width:18px;height:24px;background:#374151;transform:rotateY(180deg) translateZ(5px); }
+    .torso .left   { width:10px;height:24px;background:#3f4c5c;transform:rotateY(-90deg) translateZ(9px); }
+    .torso .right  { width:10px;height:24px;background:#3f4c5c;transform:rotateY(90deg) translateZ(9px); }
+    .torso .top    { width:18px;height:10px;background:#5a6577;transform:rotateX(90deg) translateZ(14px); }
+    .torso .bottom { width:18px;height:10px;background:#333d4a;transform:rotateX(-90deg) translateZ(10px); }
+
+    /* ARM */
+    .arm { width:8px; height:22px; top:-40px; }
+    .arm.l { left:-18px; } .arm.r { left:10px; }
+    .arm .f { position:absolute; }
+    .arm .front  { width:8px;height:22px;background:#374151;transform:translateZ(4px);border-radius:2px; }
+    .arm .back   { width:8px;height:22px;background:#2d3748;transform:rotateY(180deg) translateZ(4px); }
+    .arm .left   { width:8px;height:22px;background:#323d4e;transform:rotateY(-90deg) translateZ(4px); }
+    .arm .right  { width:8px;height:22px;background:#323d4e;transform:rotateY(90deg) translateZ(4px); }
+    .arm .top    { width:8px;height:8px;background:#424e61;transform:rotateX(90deg) translateZ(11px); }
+    .arm .bottom { width:8px;height:8px;background:#222a35;transform:rotateX(-90deg) translateZ(11px); }
+
+    /* LEG */
+    .leg { width:8px; height:24px; top:-17px; }
+    .leg.l { left:-5px; } .leg.r { left:5px; }
+    .leg .f { position:absolute; }
+    .leg .front  { width:8px;height:24px;background:#1f2937;transform:translateZ(5px);border-radius:2px; }
+    .leg .back   { width:8px;height:24px;background:#161e2a;transform:rotateY(180deg) translateZ(5px); }
+    .leg .left   { width:10px;height:24px;background:#1c2533;transform:rotateY(-90deg) translateZ(4px); }
+    .leg .right  { width:10px;height:24px;background:#1c2533;transform:rotateY(90deg) translateZ(4px); }
+    .leg .top    { width:8px;height:10px;background:#2c3a4a;transform:rotateX(90deg) translateZ(14px); }
+    .leg .bottom { width:8px;height:10px;background:#111827;transform:rotateX(-90deg) translateZ(10px); }
+
+    .char-shadow {
+      position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%);
+      width: 60px; height: 8px; border-radius: 50%;
+      background: rgba(0,0,0,.4); filter: blur(3px);
+    }
+
+    /* Cosmetics dropdowns */
+    .cos-right { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .cos-tabs  { display: flex; gap: 4px; flex-wrap: wrap; }
+
+    /* Cosmetic tabs — compact pill buttons */
+    .cos-tb {
+      padding: 5px 11px; border-radius: var(--r-pil); cursor: pointer;
+      font-family: var(--font-hud); font-size: 9px; font-weight: 800;
+      color: var(--text-dim);
+      background: linear-gradient(to bottom, rgba(255,255,255,.10), rgba(0,0,0,.30));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.07);
+      transition: var(--trans); position: relative; overflow: hidden;
+    }
+    .cos-tb::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(255,255,255,.08) 0%, transparent 55%);
+    }
+    .cos-tb:hover  { filter: brightness(1.12); transform: translateY(-1px); }
+    .cos-tb:active { filter: brightness(.88); transform: translateY(0); }
+    .cos-tb.active {
+      background: linear-gradient(to bottom, var(--cyn-hi), var(--cyn-lo));
+      border-color: var(--cyn-str);
+      color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.2);
+    }
+    .cos-tc { display: none; flex-direction: column; gap: 6px; }
+    .cos-tc.active { display: flex; }
+    .cos-lbl {
+      font-size: 9px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: .1em; opacity: .6;
+    }
+
+    /* Select — inset pill (recessed) */
+    .cos-sel {
+      width: 100%; padding: 7px 9px; border-radius: var(--r-sm);
+      background: linear-gradient(to bottom, rgba(0,0,0,.42), rgba(0,0,0,.28));
+      border: 3px solid var(--stroke);
+      box-shadow: inset 0 2px 5px rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.04);
+      color: var(--text); font-family: var(--font-hud); font-size: 10px; font-weight: 600;
+    }
+    body.light-mode .cos-sel { background: rgba(255,255,255,.75); border-color: rgba(120,150,200,.4); color: var(--text); }
+
+    /* Description box */
+    .cos-desc {
+      padding: 9px; border-radius: var(--r-sm); font-size: 9px; line-height: 1.65; opacity: .8;
+      background: linear-gradient(to bottom, rgba(38,217,238,.10), rgba(0,0,0,.32));
+      border: 3px solid var(--stroke);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    body.light-mode .cos-desc { background: rgba(220,245,250,.6); border-color: rgba(6,94,110,.25); }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       ITEM POPUP
+    ═══════════════════════════════════════════════════════════════════ */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.58); z-index: 90; display: none; }
+    .overlay.show { display: block; }
+
+    .item-popup {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%,-58%) scale(.93);
+      width: 270px; background: var(--panel-bg);
+      border: 3px solid var(--stroke);
+      border-radius: var(--r-lg);
+      box-shadow: var(--sh-xl);
+      z-index: 91; display: none; flex-direction: column; gap: 8px; padding: 0 0 14px;
+      transition: transform .16s ease, opacity .16s ease; overflow: hidden;
+    }
+    .item-popup.show { display: flex; transform: translate(-50%,-50%) scale(1); }
+
+    /* Popup header — blu identity */
+    .popup-header {
+      padding: 11px 14px;
+      background: linear-gradient(to bottom, var(--blu-hi), var(--blu-lo));
+      border-bottom: 3px solid var(--blu-str);
+      font-size: 14px; font-weight: 900; color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,.5);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
+    }
+    .popup-body   { padding: 0 14px; display: flex; flex-direction: column; gap: 7px; }
+    .popup-desc   { font-size: 10px; opacity: .65; line-height: 1.55; text-align: center; }
+    .popup-stats  { display: flex; flex-direction: column; gap: 3px; }
+    .popup-btns   { display: flex; gap: 6px; }
+
+    /* Popup action buttons — compact gpill buttons */
+    .pp-btn {
+      flex: 1; padding: 9px; border-radius: var(--r-sm); border: none;
+      cursor: pointer; font-family: var(--font-hud); font-size: 11px; font-weight: 900;
+      transition: var(--trans); position: relative; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .pp-btn img { width: 14px; height: 14px; object-fit: contain; position: relative; z-index: 1; }
+    .pp-btn::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(255,255,255,.14) 0%, transparent 55%);
+    }
+    .pp-equip {
+      background: linear-gradient(to bottom, var(--grn-hi), var(--grn-lo));
+      border: 3px solid var(--grn-str); color: #fff;
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.18);
+      text-shadow: 0 1px 2px rgba(0,0,0,.4);
+    }
+    .pp-equip:hover  { filter: brightness(1.12); transform: translateY(-1px); }
+    .pp-equip:active { filter: brightness(.88); transform: translateY(0); }
+    .pp-close {
+      background: linear-gradient(to bottom, rgba(255,255,255,.12), rgba(0,0,0,.32));
+      border: 3px solid var(--stroke); color: var(--text);
+      box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255,255,255,.07);
+    }
+    .pp-close:hover  { background: linear-gradient(to bottom,var(--red-hi),var(--red-lo)); border-color:var(--red-str); color:#fff; filter:brightness(1.08); transform:translateY(-1px); }
+    .pp-close:active { filter: brightness(.88); transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+<!-- ██ POPUP ██ -->
+<div class="overlay" id="overlay"></div>
+<div class="item-popup" id="itemPopup">
+  <div class="popup-header" id="popupTitle">Item Name</div>
+  <div class="popup-body">
+    <div class="popup-desc">A legendary piece of equipment forged in the darkest dungeons.</div>
+    <div class="popup-stats">
+      <div class="stat-row"><span>Strength</span><span class="stat-v">+45</span></div>
+      <div class="stat-row"><span>Crit Damage</span><span class="stat-v">+20%</span></div>
+    </div>
+    <div class="popup-btns">
+      <button class="pp-btn pp-equip"><img src="icons/Check_Outline.png" alt="">EQUIP</button>
+      <button class="pp-btn pp-close" id="popupCloseBtn">CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ CANVAS ██ -->
+<div class="canvas">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="top-item gpill g-profile" id="topProfileBtn" style="cursor:pointer">
+      <div class="av"><img src="icons/Profile_Outline.png" alt="Profile"></div>
+      <div><div class="lbl">Player</div><div class="val">HeroKnight</div></div>
+    </div>
+    <div class="top-item gpill g-pets">
+      <div class="av" style="background:rgba(74,222,128,.2)"><img src="icons/Level_Outline.png" alt="Level"></div>
+      <div><div class="lbl">Level</div><div class="val">42</div></div>
+    </div>
+    <div class="top-item gpill g-social">
+      <div class="av"><img src="icons/Party_Outline.png" alt="Party"></div>
+      <div><div class="lbl">Party</div><div class="val">4 / 4</div></div>
+    </div>
+    <div class="top-item sq gpill g-settings" title="Server #A17">
+      <div class="lbl">Server</div><div class="val" style="font-size:11px">#A17</div>
+    </div>
+  </header>
+
+  <!-- LEFT NAV -->
+  <nav class="left-menu">
+    <button class="mbtn gpill g-profile" id="btn-profile">
+      <div class="mico"><img src="icons/Profile_Outline.png" alt="Profile"></div><span>PROFILE</span>
+    </button>
+    <button class="mbtn gpill g-settings" id="btn-settings">
+      <div class="mico"><img src="icons/Settings_Outline.png" alt="Settings"></div><span>SETTINGS</span>
+    </button>
+    <button class="mbtn gpill g-shop" id="btn-shop">
+      <div class="mico"><img src="icons/Shop_Outline.png" alt="Shop"></div><span>SHOP</span>
+    </button>
+    <button class="mbtn gpill g-pets" id="btn-pets">
+      <div class="mico"><img src="icons/Pet_Outline.png" alt="Pets"></div><span>PETS</span>
+    </button>
+    <button class="mbtn gpill g-rebirth" id="btn-rebirth">
+      <div class="mico"><img src="icons/Rebirth_Outline.png" alt="Rebirth"></div><span>REBIRTH</span>
+    </button>
+    <button class="mbtn gpill g-cosm" id="btn-cosmetics">
+      <div class="mico"><img src="icons/Cosmetics_Outline.png" alt="Cosmetics"></div><span>COSMETICS</span>
+    </button>
+  </nav>
+
+  <!-- RIGHT COLUMN: coins, gems, divider, social, backpack, loadout -->
+  <div class="right-col">
+
+    <!-- COINS -->
+    <div class="c-pill coin-pill gpill g-coin">
+      <div class="c-icon">
+        <img src="icons/Coin_Outline.png" alt="Coin">
+      </div>
+      <div class="c-amt" id="coinAmt">999.9K</div>
+    </div>
+
+    <!-- GEMS -->
+    <div class="c-pill gem-pill gpill g-gem">
+      <div class="c-icon">
+        <img src="icons/Gem_Outline.png" alt="Gem">
+      </div>
+      <div class="c-amt" id="gemAmt">24.3K</div>
+    </div>
+
+    <div class="col-divider"></div>
+
+    <!-- SOCIAL -->
+    <div class="res-pill gpill g-social" id="btn-social" style="cursor:pointer">
+      <div class="ri"><img src="icons/Social_Outline.png" alt="Social"></div>
+      <div class="rn">Social</div>
+    </div>
+
+    <!-- BACKPACK -->
+    <div class="res-pill gpill g-backpack" id="btn-backpack" style="cursor:pointer">
+      <div class="ri"><img src="icons/Backpack_Outline.png" alt="Backpack"></div>
+      <div class="rn">Backpack</div>
+    </div>
+
+    <!-- LOADOUT -->
+    <div class="res-pill gpill g-loadout" id="btn-loadout" style="cursor:pointer">
+      <div class="ri"><img id="loadoutTierIcon" src="icons/Loadout_R1_Outline.png" alt="Loadout"></div>
+      <div class="rn">Loadout</div>
+    </div>
+
+  </div><!-- /right-col -->
+
+  <!-- BOTTOM HUD -->
+  <section class="bottom-hud">
+    <div class="bars">
+      <div class="bar health"><div class="bar-fill"></div><div class="bar-txt">HEALTH &nbsp;780 / 1000</div></div>
+      <div class="bar mana">  <div class="bar-fill"></div><div class="bar-txt">MANA &nbsp;305 / 500</div></div>
+    </div>
+    <div class="ability-bar">
+      <div class="slot ab-slot clickable" data-name="Ability 1 — Flame Strike"><svg viewBox="0 0 24 24" fill="#f87171"><path d="M13.5 0.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/></svg></div>
+      <div class="slot ab-slot clickable" data-name="Ability 2 — Frost Nova"><svg viewBox="0 0 24 24" fill="#60a5fa"><path d="M22 11h-4.17l3.24-3.24-1.41-1.41L15 11h-2V9l4.66-4.66-1.42-1.41L13 6.17V2h-2v4.17L7.76 2.93 6.34 4.34 11 9v2H9L4.34 6.34 2.93 7.76 6.17 11H2v2h4.17l-3.24 3.24 1.41 1.41L9 13h2v2l-4.66 4.66 1.42 1.41L11 17.83V22h2v-4.17l3.24 3.24 1.42-1.41L13 15v-2h2l4.66 4.66 1.41-1.42L17.83 13H22z"/></svg></div>
+      <div class="slot ab-slot clickable" data-name="Ability 3 — Shadow Dash"><svg viewBox="0 0 24 24" fill="#a855f7"><path d="M21 3L3 10.53v.98l6.84 2.65L12.48 21h.98L21 3z"/></svg></div>
+    </div>
+  </section>
+
+  <!-- ════ PANELS ════ -->
+  <div class="panels">
+
+    <!-- PROFILE -->
+    <div class="panel" id="panel-profile" style="width:480px">
+      <div class="panel-head ph-profile">
+        <div class="panel-title">Player Profile</div>
+        <button class="panel-x" data-close="panel-profile"><img src="icons/X_Outline.png" alt="Close"></button>
+      </div>
+      <div class="panel-body">
+        <div class="pcard profile-hero" style="--pc-pad:12px 14px;">
+          <div class="prof-av-ring"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="4"/><path d="M12 13c-5 0-8 2.24-8 5v1h16v-1c0-2.76-3-5-8-5z"/></svg></div>
+          <div>
+            <div class="prof-name">HeroKnight</div>
+            <div class="prof-title">Dungeon Explorer · Rebirth III</div>
+          </div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-tile"><div class="st-lbl">Enemies Killed</div><div class="st-val">3,420</div></div>
+          <div class="stat-tile"><div class="st-lbl">Current Level</div><div class="st-val">42</div></div>
+          <div class="stat-tile"><div class="st-lbl">Highest Floor</div><div class="st-val">85</div></div>
+          <div class="stat-tile"><div class="st-lbl">Rebirths</div><div class="st-val">3</div></div>
+          <div class="stat-tile"><div class="st-lbl">Eggs Hatched</div><div class="st-val">128</div></div>
+          <div class="stat-tile"><div class="st-lbl">Peak Damage</div><div class="st-val">458.2K</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REBIRTH -->
+    <div class="panel" id="panel-rebirth" style="width:400px">
+      <div class="panel-head ph-rebirth">
+        <div class="panel-title">Rebirth Sanctuary</div>
+        <button class="panel-x" data-close="panel-rebirth"><img src="icons/X_Outline.png" alt="Close"></button>
+      </div>
+      <div class="panel-body">
+        <div class="rebirth-banner">
+          <h3>⚡ Ascend to Greater Power</h3>
+          <p>Reset your level and progress in exchange for permanent stat multipliers and powerful bonuses!</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="perk-row"><span class="perk-name">Coin Multiplier</span><span class="perk-val">+50% per Rebirth</span></div>
+          <div class="perk-row"><span class="perk-name">Damage Boost</span><span class="perk-val">+25% per Rebirth</span></div>
+          <div class="perk-row"><span class="perk-name">XP Gain Boost</span><span class="perk-val">+20% per Rebirth</span></div>
+          <div class="perk-row"><span class="perk-name">Extra Pet Slot</span><span class="perk-val">+1 Slot (Max 4)</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:center">
+          <div style="font-size:10px;opacity:.6">Requirement: Level 50 &amp; 50,000 Coins</div>
+          <button class="rebirth-cta gpill g-rebirth">PERFORM REBIRTH (IV)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PETS -->
+    <div class="panel" id="panel-pets" style="width:460px">
+      <div class="panel-head ph-pets">
+        <div class="panel-title">Pets Collection</div>
+        <button class="panel-x" data-close="panel-pets"><img src="icons/X_Outline.png" alt="Close"></button>
+      </div>
+      <div class="panel-body">
+        <div class="pets-toolbar">
+          <div class="equipped-lbl">Equipped: <span style="color:#4ade80;font-weight:900">2 / 3</span></div>
+          <div class="mini-acts">
+            <button class="act-btn gpill g-pets">Best Equip</button>
+            <button class="act-btn gpill g-rebirth">Unequip All</button>
+          </div>
+        </div>
+        <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;opacity:.55">Your Pet Inventory</div>
+        <div class="pets-grid">
+          <div class="pet-card on"><div class="slot pet-slot clickable" data-name="Shadow Dragon Pet"><svg viewBox="0 0 24 24" fill="#a855f7"><path d="M14 6l-1-2H5v17h2v-7h5l1 2h7V6h-6zm4 8h-4l-1-2H7V6h5l1 2h5v6z"/></svg></div><div class="pet-nm">Shadow Dragon</div><div class="pet-buf">+150% Dmg</div></div>
+          <div class="pet-card on"><div class="slot pet-slot clickable" data-name="Golden Phoenix Pet"><svg viewBox="0 0 24 24" fill="#f5c842"><path d="M14 6l-1-2H5v17h2v-7h5l1 2h7V6h-6zm4 8h-4l-1-2H7V6h5l1 2h5v6z"/></svg></div><div class="pet-nm">Golden Phoenix</div><div class="pet-buf">+75% Coins</div></div>
+          <div class="pet-card"><div class="slot pet-slot clickable" data-name="Void Kitty Pet"><svg viewBox="0 0 24 24" fill="#60a5fa"><path d="M14 6l-1-2H5v17h2v-7h5l1 2h7V6h-6zm4 8h-4l-1-2H7V6h5l1 2h5v6z"/></svg></div><div class="pet-nm">Void Kitty</div><div class="pet-buf">+25% Crit</div></div>
+          <div class="pet-card"><div class="slot pet-slot clickable" data-name="Ice Golem Pet"><svg viewBox="0 0 24 24" fill="#a5f3fc"><path d="M14 6l-1-2H5v17h2v-7h5l1 2h7V6h-6zm4 8h-4l-1-2H7V6h5l1 2h5v6z"/></svg></div><div class="pet-nm">Ice Golem</div><div class="pet-buf">+40% Def</div></div>
+          <div class="pet-card"><div class="slot pet-slot clickable" data-name="Fire Imp Pet"><svg viewBox="0 0 24 24" fill="#f87171"><path d="M14 6l-1-2H5v17h2v-7h5l1 2h7V6h-6zm4 8h-4l-1-2H7V6h5l1 2h5v6z"/></svg></div><div class="pet-nm">Fire Imp</div><div class="pet-buf">+30% Speed</div></div>
+          <div class="pet-card"><div class="slot pet-slot clickable" data-name="Slime King Pet"><svg viewBox="0 0 24 24" fill="#4ade80"><path d="M14 6l-1-2H5v17h2v-7h5l1 2h7V6h-6zm4 8h-4l-1-2H7V6h5l1 2h5v6z"/></svg></div><div class="pet-nm">Slime King</div><div class="pet-buf">+50% XP</div></div>
+          <div class="pet-card"><div class="slot pet-slot clickable" data-name="Mystic Fairy Pet"><svg viewBox="0 0 24 24" fill="#f9a8d4"><path d="M14 6l-1-2H5v17h2v-7h5l1 2h7V6h-6zm4 8h-4l-1-2H7V6h5l1 2h5v6z"/></svg></div><div class="pet-nm">Mystic Fairy</div><div class="pet-buf">+20% Luck</div></div>
+          <div class="pet-card"><div class="slot pet-slot clickable" data-name="Rock Turtle Pet"><svg viewBox="0 0 24 24" fill="#a1a1aa"><path d="M14 6l-1-2H5v17h2v-7h5l1 2h7V6h-6zm4 8h-4l-1-2H7V6h5l1 2h5v6z"/></svg></div><div class="pet-nm">Rock Turtle</div><div class="pet-buf">+60% HP</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHOP -->
+    <div class="panel" id="panel-shop" style="width:560px;max-height:82vh">
+      <div class="panel-head ph-shop">
+        <div class="panel-title">Shop</div>
+        <button class="panel-x" data-close="panel-shop"><img src="icons/X_Outline.png" alt="Close"></button>
+      </div>
+      <div class="shop-wrap">
+        <!-- SIDEBAR — tabs fill height -->
+        <div class="shop-sidebar">
+          <button class="shop-tab active" data-shop="shop-cg"><span class="tab-icon">🪙</span>Coins &amp; Gems</button>
+          <button class="shop-tab" data-shop="shop-cos"><span class="tab-icon">✨</span>Cosmetics</button>
+          <button class="shop-tab" data-shop="shop-eggs"><span class="tab-icon">🥚</span>Eggs</button>
+          <button class="shop-tab" data-shop="shop-passes"><span class="tab-icon">🎫</span>Passes</button>
+        </div>
+
+        <!-- Coins & Gems -->
+        <div class="shop-content" id="shop-cg">
+          <div class="row-lbl">Coins</div>
+          <div class="shop-grid">
+            <div class="shop-card"><div class="sc-title">Small Coins</div><div class="slot sc-slot clickable" data-name="Small Coins Pack"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f5c842" opacity=".9"/><text x="12" y="16" text-anchor="middle" font-size="9" font-weight="900" fill="#7a4400">S</text></svg></div><button class="buy-btn gpill g-gem">100 Gems</button></div>
+            <div class="shop-card"><div class="sc-title">Medium Coins</div><div class="slot sc-slot clickable" data-name="Medium Coins Pack"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f5c842" opacity=".9"/><text x="12" y="16" text-anchor="middle" font-size="9" font-weight="900" fill="#7a4400">M</text></svg></div><button class="buy-btn gpill g-gem">500 Gems</button></div>
+            <div class="shop-card"><div class="sc-title">Large Coins</div><div class="slot sc-slot clickable" data-name="Large Coins Pack"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f5c842" opacity=".9"/><text x="12" y="16" text-anchor="middle" font-size="9" font-weight="900" fill="#7a4400">L</text></svg></div><button class="buy-btn gpill g-gem">1,200 Gems</button></div>
+            <div class="shop-card"><div class="sc-title">Mega Coins</div><div class="slot sc-slot clickable" data-name="Mega Coins Pack"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f5c842" opacity=".9"/><text x="12" y="16" text-anchor="middle" font-size="9" font-weight="900" fill="#7a4400">XL</text></svg></div><button class="buy-btn gpill g-gem">2,500 Gems</button></div>
+          </div>
+          <div class="row-lbl" style="margin-top:4px">Gems</div>
+          <div class="shop-grid">
+            <div class="shop-card"><div class="sc-title">Handful Gems</div><div class="slot sc-slot clickable" data-name="Handful Gems Pack"><svg viewBox="0 0 24 24"><polygon points="12,3 20,9 17,19 7,19 4,9" fill="#22d3ee" opacity=".9"/></svg></div><button class="buy-btn gpill g-rebirth">$0.99</button></div>
+            <div class="shop-card"><div class="sc-title">Pouch Gems</div><div class="slot sc-slot clickable" data-name="Pouch Gems Pack"><svg viewBox="0 0 24 24"><polygon points="12,2 21,9 18,20 6,20 3,9" fill="#22d3ee" opacity=".9"/></svg></div><button class="buy-btn gpill g-rebirth">$4.99</button></div>
+            <div class="shop-card"><div class="sc-title">Chest Gems</div><div class="slot sc-slot clickable" data-name="Chest Gems Pack"><svg viewBox="0 0 24 24"><polygon points="12,2 22,9 19,21 5,21 2,9" fill="#22d3ee" opacity=".9"/></svg></div><button class="buy-btn gpill g-rebirth">$9.99</button></div>
+            <div class="shop-card"><div class="sc-title">Mountain Gems</div><div class="slot sc-slot clickable" data-name="Mountain Gems Pack"><svg viewBox="0 0 24 24"><polygon points="12,1 23,10 20,22 4,22 1,10" fill="#22d3ee" opacity=".9"/></svg></div><button class="buy-btn gpill g-rebirth">$19.99</button></div>
+          </div>
+        </div>
+
+        <!-- Cosmetics -->
+        <div class="shop-content" id="shop-cos" style="display:none">
+          <div class="feat-grid">
+            <div class="feat-card"><div class="slot feat-slot clickable" data-name="Valkyrie Aura"><svg viewBox="0 0 24 24" fill="#f9a8d4"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg></div><div class="feat-info"><div class="feat-name">Valkyrie Aura</div><div class="feat-desc">Legendary glowing particle effect.</div><button class="buy-btn gpill g-gem" style="width:auto;padding:4px 8px">1,500 Gems</button></div></div>
+            <div class="feat-card"><div class="slot feat-slot clickable" data-name="Shadow Wings"><svg viewBox="0 0 24 24" fill="#a855f7"><path d="M21 12l-18-9v7l13 2-13 2v7z"/></svg></div><div class="feat-info"><div class="feat-name">Shadow Wings</div><div class="feat-desc">Epic back cosmetic item.</div><button class="buy-btn gpill g-gem" style="width:auto;padding:4px 8px">2,000 Gems</button></div></div>
+          </div>
+          <div class="sm-grid">
+            <div class="sm-card"><div class="sm-name">Red Trail</div><div class="slot sm-slot clickable" data-name="Red Trail"><svg viewBox="0 0 24 24" fill="#f87171"><path d="M13.5 0.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">300C</button></div>
+            <div class="sm-card"><div class="sm-name">Blue Trail</div><div class="slot sm-slot clickable" data-name="Blue Trail"><svg viewBox="0 0 24 24" fill="#60a5fa"><path d="M13.5 0.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">300C</button></div>
+            <div class="sm-card"><div class="sm-name">Golden Skin</div><div class="slot sm-slot clickable" data-name="Golden Skin"><svg viewBox="0 0 24 24" fill="#f5c842"><circle cx="12" cy="7" r="4"/><path d="M12 13c-5 0-8 2.24-8 5v1h16v-1c0-2.76-3-5-8-5z"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">500C</button></div>
+            <div class="sm-card"><div class="sm-name">Green Eyes</div><div class="slot sm-slot clickable" data-name="Green Eyes"><svg viewBox="0 0 24 24" fill="#4ade80"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">250C</button></div>
+            <div class="sm-card"><div class="sm-name">Fire Steps</div><div class="slot sm-slot clickable" data-name="Fire Steps"><svg viewBox="0 0 24 24" fill="#fb923c"><path d="M13.5 0.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">450C</button></div>
+            <div class="sm-card"><div class="sm-name">Ice Crown</div><div class="slot sm-slot clickable" data-name="Ice Crown"><svg viewBox="0 0 24 24" fill="#a5f3fc"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .55-.45 1-1 1H6c-.55 0-1-.45-1-1v-1h14v1z"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">600C</button></div>
+          </div>
+        </div>
+
+        <!-- Eggs -->
+        <div class="shop-content" id="shop-eggs" style="display:none">
+          <div class="feat-grid">
+            <div class="feat-card"><div class="slot feat-slot clickable" data-name="Mythic Egg"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="7" ry="9" fill="#f9a8d4" opacity=".9"/><ellipse cx="12" cy="13" rx="5" ry="7" fill="white" opacity=".2"/></svg></div><div class="feat-info"><div class="feat-name">Mythic Egg</div><div class="feat-desc">Contains ultra-rare pets.</div><button class="buy-btn gpill g-gem" style="width:auto;padding:4px 8px">2,500 Gems</button></div></div>
+            <div class="feat-card"><div class="slot feat-slot clickable" data-name="Void Egg"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="7" ry="9" fill="#1e1b4b" opacity=".95"/><ellipse cx="12" cy="13" rx="5" ry="7" fill="#a855f7" opacity=".25"/></svg></div><div class="feat-info"><div class="feat-name">Void Egg</div><div class="feat-desc">From the dark abyss.</div><button class="buy-btn gpill g-gem" style="width:auto;padding:4px 8px">5,000 Gems</button></div></div>
+          </div>
+          <div class="sm-grid">
+            <div class="sm-card"><div class="sm-name">Basic Egg</div><div class="slot sm-slot clickable" data-name="Basic Egg"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="6" ry="8" fill="#d4d4d8" opacity=".9"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">100C</button></div>
+            <div class="sm-card"><div class="sm-name">Spotted Egg</div><div class="slot sm-slot clickable" data-name="Spotted Egg"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="6" ry="8" fill="#fde68a" opacity=".9"/><circle cx="10" cy="11" r="1" fill="#92400e" opacity=".5"/><circle cx="14" cy="14" r="1.2" fill="#92400e" opacity=".5"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">250C</button></div>
+            <div class="sm-card"><div class="sm-name">Magma Egg</div><div class="slot sm-slot clickable" data-name="Magma Egg"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="6" ry="8" fill="#7f1d1d" opacity=".9"/><ellipse cx="12" cy="13" rx="4" ry="6" fill="#fb923c" opacity=".4"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">500C</button></div>
+            <div class="sm-card"><div class="sm-name">Frozen Egg</div><div class="slot sm-slot clickable" data-name="Frozen Egg"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="6" ry="8" fill="#bae6fd" opacity=".9"/><ellipse cx="12" cy="13" rx="4" ry="6" fill="white" opacity=".3"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">750C</button></div>
+            <div class="sm-card"><div class="sm-name">Golden Egg</div><div class="slot sm-slot clickable" data-name="Golden Egg"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="6" ry="8" fill="#f5c842" opacity=".95"/><ellipse cx="12" cy="13" rx="4" ry="6" fill="white" opacity=".2"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">1,500C</button></div>
+            <div class="sm-card"><div class="sm-name">Cursed Egg</div><div class="slot sm-slot clickable" data-name="Cursed Egg"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="6" ry="8" fill="#1c1917" opacity=".95"/><ellipse cx="12" cy="13" rx="4" ry="6" fill="#4ade80" opacity=".25"/></svg></div><button class="buy-btn gpill g-coin" style="font-size:8px">2,000C</button></div>
+          </div>
+        </div>
+
+        <!-- Passes -->
+        <div class="shop-content" id="shop-passes" style="display:none">
+          <div class="passes-grid">
+            <div class="pass-card"><div class="slot pass-slot clickable" data-name="VIP Pass"><svg viewBox="0 0 24 24" fill="#f5c842"><path d="M12 1l3.09 6.26L22 8.27l-5 4.87 1.18 6.88L12 16.9l-6.18 3.12L7 13.14 2 8.27l6.91-1.01L12 1z"/></svg></div><div class="pass-info"><div class="pass-nm">VIP</div><div class="pass-dc">Exclusive prefix &amp; daily rewards.</div><button class="buy-btn gpill g-shop" style="width:auto;padding:4px 8px">400 Robux</button></div></div>
+            <div class="pass-card"><div class="slot pass-slot clickable" data-name="2x Coins Pass"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f5c842" opacity=".85"/><text x="12" y="16" text-anchor="middle" font-size="9" font-weight="900" fill="#7a4400">2x</text></svg></div><div class="pass-info"><div class="pass-nm">2x Coins</div><div class="pass-dc">Double all coin pickups.</div><button class="buy-btn gpill g-shop" style="width:auto;padding:4px 8px">350 Robux</button></div></div>
+            <div class="pass-card"><div class="slot pass-slot clickable" data-name="2x XP Pass"><svg viewBox="0 0 24 24" fill="#4ade80"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg></div><div class="pass-info"><div class="pass-nm">2x XP</div><div class="pass-dc">Level up twice as fast.</div><button class="buy-btn gpill g-shop" style="width:auto;padding:4px 8px">350 Robux</button></div></div>
+            <div class="pass-card"><div class="slot pass-slot clickable" data-name="+5 Backpack"><svg viewBox="0 0 24 24" fill="#2dd4bf"><path d="M20 6h-2.18c.07-.44.18-.88.18-1.34C18 2.54 16.21 1 14.09 1c-1.09 0-2.09.4-2.86 1.04L12 2.78l-.64-.74C10.59 1.4 9.59 1 8.5 1 6.21 1 4.5 2.7 4.5 5c0 .46.09.9.18 1.34H2.5C1.68 6.34 1 7 1 7.82V19c0 .82.68 1.5 1.5 1.5h17c.82 0 1.5-.68 1.5-1.5V7.82C21 7 20.32 6.34 19.5 6.34L20 6z"/></svg></div><div class="pass-info"><div class="pass-nm">+5 Backpack</div><div class="pass-dc">Permanently expand inventory.</div><button class="buy-btn gpill g-shop" style="width:auto;padding:4px 8px">200 Robux</button></div></div>
+            <div class="pass-card"><div class="slot pass-slot clickable" data-name="2x Pet Luck"><svg viewBox="0 0 24 24" fill="#f9a8d4"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M12 14c-4 0-6 2-6 3v1h12v-1c0-1-2-3-6-3z"/></svg></div><div class="pass-info"><div class="pass-nm">2x Pet Luck</div><div class="pass-dc">Better rates for rare hatches.</div><button class="buy-btn gpill g-shop" style="width:auto;padding:4px 8px">500 Robux</button></div></div>
+            <div class="pass-card"><div class="slot pass-slot clickable" data-name="2x Boss Luck"><svg viewBox="0 0 24 24" fill="#f43f5e"><path d="M14 6l-1-2H5v17h2v-7h5l1 2h7V6h-6zm4 8h-4l-1-2H7V6h5l1 2h5v6z"/></svg></div><div class="pass-info"><div class="pass-nm">2x Boss Luck</div><div class="pass-dc">Double epic drops from bosses.</div><button class="buy-btn gpill g-shop" style="width:auto;padding:4px 8px">450 Robux</button></div></div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /shop -->
+
+    <!-- SOCIAL -->
+    <div class="panel" id="panel-social" style="width:380px">
+      <div class="panel-head ph-social">
+        <div class="panel-title">Social</div>
+        <button class="panel-x" data-close="panel-social"><img src="icons/X_Outline.png" alt="Close"></button>
+      </div>
+      <div class="panel-body">
+        <div class="soc-tabs">
+          <button class="soc-tab active" id="socServer">In Server (3)</button>
+          <button class="soc-tab" id="socFriends">Friends (3)</button>
+        </div>
+        <div class="soc-list" id="socialList"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="panel" id="panel-settings" style="width:380px">
+      <div class="panel-head ph-settings">
+        <div class="panel-title">Settings</div>
+        <button class="panel-x" data-close="panel-settings"><img src="icons/X_Outline.png" alt="Close"></button>
+      </div>
+      <div class="panel-body">
+        <div class="set-row" style="background:linear-gradient(to right,rgba(192,132,252,.08),rgba(74,29,122,.06));border-color:rgba(192,132,252,.15)">
+          <span class="set-lbl">Dark / Light Mode</span>
+          <button class="tog on" id="darkToggle">☀️ Dark</button>
+        </div>
+        <div class="set-row"><span class="set-lbl">SFX Volume</span><div class="step-ctrl"><button class="step-sm" data-dec="sfx">−</button><span class="step-v" id="sfx-val">3/5</span><button class="step-sm" data-inc="sfx">+</button></div></div>
+        <div class="set-row"><span class="set-lbl">Music Volume</span><div class="step-ctrl"><button class="step-sm" data-dec="music">−</button><span class="step-v" id="music-val">4/5</span><button class="step-sm" data-inc="music">+</button></div></div>
+        <div class="set-row"><span class="set-lbl">Bloom Effects</span><button class="tog on" data-tog>ON</button></div>
+        <div class="set-row"><span class="set-lbl">Ambient Occlusion</span><button class="tog on" data-tog>ON</button></div>
+        <div class="set-row"><span class="set-lbl">Vignette</span><button class="tog on" data-tog>ON</button></div>
+        <div class="set-row"><span class="set-lbl">Damage Numbers</span><button class="tog on" data-tog>ON</button></div>
+        <div class="set-row"><span class="set-lbl">Party Invites</span><button class="tog on" data-tog>ON</button></div>
+        <div class="set-row"><span class="set-lbl">Show FPS</span><button class="tog off" data-tog>OFF</button></div>
+      </div>
+    </div>
+
+    <!-- BACKPACK -->
+    <div class="panel" id="panel-backpack" style="width:560px">
+      <div class="panel-head ph-backpack">
+        <div class="panel-title">Inventory</div>
+        <button class="panel-x" data-close="panel-backpack"><img src="icons/X_Outline.png" alt="Close"></button>
+      </div>
+      <div class="panel-body">
+        <div class="bp-toolbar">
+          <select class="bp-sel"><option>All Items</option><option>Weapons</option><option>Armor</option><option>Accessories</option></select>
+          <span class="bp-cap">28 / 50 slots</span>
+        </div>
+        <div class="bp-layout">
+          <div class="bp-grid" id="bpGrid"></div>
+          <div class="forge-box">
+            <div class="forge-ttl">⚒ Forge</div>
+            <div class="forge-tiers">Normal → <span style="color:#d97706">Gold</span> →<br><span style="color:#a855f7">Rainbow</span> →<br><span style="color:#6b7280">Shadow</span> →<br><span style="color:#ef4444">Ultimate</span></div>
+            <div class="forge-hint">Insert 6 identical items</div>
+            <div class="forge-inp" id="forgeInp"></div>
+            <div class="forge-arr">▼</div>
+            <div class="slot forge-out clickable" data-name="Forged Output" style="border-color:rgba(251,191,36,.45)">?</div>
+            <button class="forge-btn gpill g-shop">UPGRADE</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOADOUT -->
+    <div class="panel" id="panel-loadout" style="width:520px">
+      <div class="panel-head ph-loadout">
+        <div class="panel-title">Loadout &amp; Stats</div>
+        <button class="panel-x" data-close="panel-loadout"><img src="icons/X_Outline.png" alt="Close"></button>
+      </div>
+      <div class="panel-body" style="flex-direction:row;gap:14px">
+        <div class="lo-left">
+          <div class="equip-row">
+            <div class="trinkets">
+              <div class="slot eq-slot clickable" data-name="Belt Slot"><svg viewBox="0 0 24 24" fill="currentColor" style="width:55%;height:55%;opacity:.4"><rect x="3" y="10" width="18" height="4" rx="2"/><rect x="10" y="8" width="4" height="8" rx="1"/></svg></div>
+              <div class="slot eq-slot clickable" data-name="Gloves Slot"><svg viewBox="0 0 24 24" fill="currentColor" style="width:55%;height:55%;opacity:.4"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 3.14 1.45 5.95 3.73 7.82L7 14H5l2.5-5L10 14h-1l1.5 6h3L15 14h-1l2.5-5L19 14h-2l1.27 5.82C20.55 17.95 22 15.14 22 12z"/></svg></div>
+            </div>
+            <div class="av-area">
+              <!-- Avatar SVG, centred inside the wider av-area -->
+              <svg viewBox="0 0 56 110" width="90" height="130" fill="none">
+                <rect x="16" y="2"  width="24" height="22" rx="3" fill="#d6d3ca" stroke="rgba(255,255,255,.2)" stroke-width="1.5"/>
+                <rect x="20" y="9"  width="5"  height="5"  rx="1" fill="#1f2937"/>
+                <rect x="31" y="9"  width="5"  height="5"  rx="1" fill="#1f2937"/>
+                <rect x="13" y="28" width="30" height="32" rx="3" fill="#4b5563" stroke="rgba(255,255,255,.1)" stroke-width="1.5"/>
+                <rect x="2"  y="28" width="10" height="26" rx="3" fill="#374151" stroke="rgba(255,255,255,.1)" stroke-width="1.5"/>
+                <rect x="44" y="28" width="10" height="26" rx="3" fill="#374151" stroke="rgba(255,255,255,.1)" stroke-width="1.5"/>
+                <rect x="13" y="63" width="13" height="30" rx="3" fill="#1f2937" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+                <rect x="30" y="63" width="13" height="30" rx="3" fill="#1f2937" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+                <ellipse cx="28" cy="106" rx="16" ry="3" fill="rgba(0,0,0,.4)"/>
+              </svg>
+              <!-- LEFT side: Helmet (top) + Leggings (mid, beside legs) -->
+              <div class="slot arm-abs arm-helm  clickable" data-name="Helmet"><svg viewBox="0 0 24 24" fill="currentColor" style="width:55%;height:55%;opacity:.45"><path d="M12 1C8.5 1 5 4 5 8v5l-2 2v1h18v-1l-2-2V8c0-4-3.5-7-7-7z"/></svg></div>
+              <div class="slot arm-abs arm-legs  clickable" data-name="Leggings"><svg viewBox="0 0 24 24" fill="currentColor" style="width:55%;height:55%;opacity:.45"><path d="M6 2l-2 9h4l1 11h6l1-11h4L18 2H6z"/></svg></div>
+              <!-- RIGHT side: Chestplate (mid) + Boots (bottom corner) -->
+              <div class="slot arm-abs arm-chest clickable" data-name="Chestplate"><svg viewBox="0 0 24 24" fill="currentColor" style="width:55%;height:55%;opacity:.45"><path d="M12 2a4 4 0 0 1 4 4v1h2l2 14H4L6 7h2V6a4 4 0 0 1 4-4z"/></svg></div>
+              <div class="slot arm-abs arm-boots clickable" data-name="Boots"><svg viewBox="0 0 24 24" fill="currentColor" style="width:55%;height:55%;opacity:.45"><path d="M20 20c0 1.1-.9 2-2 2H6c-1.1 0-2-.9-2-2v-1h16v1zm1-9l-3-7H6L3 11l1 8h16l1-8z"/></svg></div>
+            </div>
+          </div>
+          <div class="lo-bottom">
+            <div class="slot wpn-slot clickable" data-name="Main Weapon"><svg viewBox="0 0 24 24" fill="currentColor" style="width:60%;height:60%;opacity:.45"><path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/></svg></div>
+            <div class="ab-slots">
+              <div class="slot eq-slot clickable" data-name="Ability 1"><svg viewBox="0 0 24 24" fill="#f87171" style="width:55%;height:55%;opacity:.7"><path d="M13.5 0.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/></svg></div>
+              <div class="slot eq-slot clickable" data-name="Ability 2"><svg viewBox="0 0 24 24" fill="#60a5fa" style="width:55%;height:55%;opacity:.7"><path d="M22 11h-4.17l3.24-3.24-1.41-1.41L15 11h-2V9l4.66-4.66-1.42-1.41L13 6.17V2h-2v4.17L7.76 2.93 6.34 4.34 11 9v2H9L4.34 6.34 2.93 7.76 6.17 11H2v2h4.17l-3.24 3.24 1.41 1.41L9 13h2v2l-4.66 4.66 1.42 1.41L11 17.83V22h2v-4.17l3.24 3.24 1.42-1.41L13 15v-2h2l4.66 4.66 1.41-1.42L17.83 13H22z"/></svg></div>
+              <div class="slot eq-slot clickable" data-name="Ability 3"><svg viewBox="0 0 24 24" fill="#a855f7" style="width:55%;height:55%;opacity:.7"><path d="M21 3L3 10.53v.98l6.84 2.65L12.48 21h.98L21 3z"/></svg></div>
+            </div>
+          </div>
+        </div>
+        <div class="lo-right">
+          <div class="stats-hd">Player Stats</div>
+          <div class="stats-list">
+            <div class="stat-row"><span>Health</span><span class="stat-v">1,250</span></div>
+            <div class="stat-row"><span>Mana</span><span class="stat-v">500</span></div>
+            <div class="stat-row"><span>Strength</span><span class="stat-v">145</span></div>
+            <div class="stat-row"><span>Defense</span><span class="stat-v">85</span></div>
+            <div class="stat-row"><span>Crit Damage</span><span class="stat-v">150%</span></div>
+            <div class="stat-row"><span>Crit Chance</span><span class="stat-v">25%</span></div>
+            <div class="stat-row"><span>Mana Regen</span><span class="stat-v">12/s</span></div>
+            <div class="stat-row"><span>Ability Dmg</span><span class="stat-v">+40%</span></div>
+            <div class="stat-row"><span>Sweep Chance</span><span class="stat-v">15%</span></div>
+            <div class="stat-row"><span>Reach</span><span class="stat-v">1.2x</span></div>
+            <div class="stat-row"><span>Cooldown Red.</span><span class="stat-v">10%</span></div>
+            <div class="stat-row"><span>Dodge Chance</span><span class="stat-v">8%</span></div>
+            <div class="stat-row"><span>Boss Damage</span><span class="stat-v">+20%</span></div>
+            <div class="stat-row"><span>Dungeon Luck</span><span class="stat-v">+50</span></div>
+            <div class="stat-row"><span>XP Bonus</span><span class="stat-v">+15%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COSMETICS — 3D rotating character -->
+    <div class="panel" id="panel-cosmetics" style="width:490px">
+      <div class="panel-head ph-cosmetics">
+        <div class="panel-title">Cosmetic Wardrobe</div>
+        <button class="panel-x" data-close="panel-cosmetics"><img src="icons/X_Outline.png" alt="Close"></button>
+      </div>
+      <div class="panel-body" style="flex-direction:row;gap:12px">
+
+        <!-- 3D stage -->
+        <div class="cos-stage">
+          <div class="cos-stage-lbl">Live Preview</div>
+          <div class="scene-3d">
+            <div class="char-3d" style="position:relative;width:20px;height:120px">
+
+              <!-- HEAD -->
+              <div class="blk head">
+                <div class="f front">
+                  <div class="eye l"></div><div class="eye r"></div>
+                </div>
+                <div class="f back"></div>
+                <div class="f left" style="width:20px"></div>
+                <div class="f right" style="width:20px"></div>
+                <div class="f top" style="height:20px"></div>
+                <div class="f bottom" style="height:20px"></div>
+              </div>
+
+              <!-- TORSO -->
+              <div class="blk torso">
+                <div class="f front"></div><div class="f back"></div>
+                <div class="f left"></div><div class="f right"></div>
+                <div class="f top"></div><div class="f bottom"></div>
+              </div>
+
+              <!-- LEFT ARM -->
+              <div class="blk arm l">
+                <div class="f front"></div><div class="f back"></div>
+                <div class="f left"></div><div class="f right"></div>
+                <div class="f top"></div><div class="f bottom"></div>
+              </div>
+
+              <!-- RIGHT ARM -->
+              <div class="blk arm r">
+                <div class="f front"></div><div class="f back"></div>
+                <div class="f left"></div><div class="f right"></div>
+                <div class="f top"></div><div class="f bottom"></div>
+              </div>
+
+              <!-- LEFT LEG -->
+              <div class="blk leg l">
+                <div class="f front"></div><div class="f back"></div>
+                <div class="f left"></div><div class="f right"></div>
+                <div class="f top"></div><div class="f bottom"></div>
+              </div>
+
+              <!-- RIGHT LEG -->
+              <div class="blk leg r">
+                <div class="f front"></div><div class="f back"></div>
+                <div class="f left"></div><div class="f right"></div>
+                <div class="f top"></div><div class="f bottom"></div>
+              </div>
+
+            </div><!-- /char-3d -->
+            <div class="char-shadow"></div>
+          </div>
+          <div class="cos-stage-lbl" style="margin-top:4px">Rotates on Y axis</div>
+        </div>
+
+        <!-- Dropdowns -->
+        <div class="cos-right">
+          <div class="cos-tabs">
+            <button class="cos-tb active" data-cos="cos-running">Running</button>
+            <button class="cos-tb" data-cos="cos-title">Title</button>
+            <button class="cos-tb" data-cos="cos-weapon">Weapon FX</button>
+            <button class="cos-tb" data-cos="cos-armor">Armor FX</button>
+          </div>
+          <div class="cos-tc active" id="cos-running">
+            <div class="cos-lbl">Running Animation / Trail</div>
+            <select class="cos-sel"><option>Default Run (None)</option><option>Gold Sparkle Trail</option><option>Flame Dash</option><option>Void Teleport Trails</option></select>
+            <div class="cos-desc">Leaves an ambient particle trail behind your character while moving through dungeon corridors.</div>
+          </div>
+          <div class="cos-tc" id="cos-title">
+            <div class="cos-lbl">Display Title</div>
+            <select class="cos-sel"><option>No Active Title</option><option>The Dungeon Slayer</option><option>Speed Demon</option><option>Lord of Coins</option><option>Mythic Hatchling</option></select>
+            <div class="cos-desc">Equipped titles appear above your name tag in chat, lobbies, and party rosters.</div>
+          </div>
+          <div class="cos-tc" id="cos-weapon">
+            <div class="cos-lbl">Weapon Glow &amp; Particle</div>
+            <select class="cos-sel"><option>None</option><option>Magical Pink Radiance</option><option>Static Electric Surge</option><option>Bloodthirst Crimson Aura</option></select>
+            <div class="cos-desc">Applies an elemental coating and particle aura directly onto your active equipped weapon model.</div>
+          </div>
+          <div class="cos-tc" id="cos-armor">
+            <div class="cos-lbl">Armor Aura / Shield Effect</div>
+            <select class="cos-sel"><option>None</option><option>Arcane Shield Aura</option><option>Divine Celestial Glow</option><option>Abyssal Shadow Wrap</option></select>
+            <div class="cos-desc">Surrounds your entire armor set with a protective, pulsating visual field.</div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /cosmetics -->
+
+  </div><!-- /panels -->
+</div><!-- /canvas -->
+
+<script>
+/* ── REBIRTH TIER ICON ───────────────────────────
+   The Loadout pill's icon reflects the highest Loadout_R# tier
+   the player has unlocked (unlocked at 1/10/50/100/250 rebirths). */
+const REBIRTH_TIERS = [250, 100, 50, 10, 1];
+let rebirths = 3; // matches "Rebirth III" / Rebirths stat below
+function tierIconFor(n){
+  const tier = REBIRTH_TIERS.find(t => n >= t);
+  return tier ? `icons/Loadout_R${tier}_Outline.png` : null;
+}
+function updateLoadoutTierIcon(){
+  const icon = tierIconFor(rebirths);
+  const img = document.getElementById('loadoutTierIcon');
+  if (icon && img) img.src = icon;
+}
+updateLoadoutTierIcon();
+
+/* ── CURRENCY ─────────────────────────────────── */
+let coins=999900, gems=24300;
+function fmt(n){
+  n=Math.floor(n);
+  for(const t of [{l:1e12,s:'T',d:1e12},{l:1e9,s:'B',d:1e9},{l:1e6,s:'M',d:1e6},{l:1e3,s:'K',d:1e3}])
+    if(n>=t.l){ const v=n/t.d; return(v>=100?Math.floor(v):Math.round(v*10)/10)+t.s; }
+  return String(n);
+}
+function updateCurrency(){ document.getElementById('coinAmt').textContent=fmt(coins); document.getElementById('gemAmt').textContent=fmt(gems); }
+function handleAdd(type){
+  if(type==='coins'){ coins+=Math.floor(Math.random()*5000+1000); pulse('coinAmt'); }
+  else { gems+=Math.floor(Math.random()*500+100); pulse('gemAmt'); }
+  updateCurrency();
+}
+function pulse(id){
+  const el=document.getElementById(id).closest('.c-pill');
+  el.style.transform='translateX(-6px) scale(1.05)';
+  setTimeout(()=>{el.style.transform='';},200);
+}
+updateCurrency();
+
+/* ── PANELS ───────────────────────────────────── */
+const allPanels=document.querySelectorAll('.panel');
+function closeAll(){ allPanels.forEach(p=>p.classList.remove('open')); }
+function openPanel(id){
+  const t=document.getElementById(id); if(!t) return;
+  const was=t.classList.contains('open'); closeAll(); if(!was) t.classList.add('open');
+}
+const navMap={
+  'btn-profile':'panel-profile','btn-settings':'panel-settings','btn-shop':'panel-shop',
+  'btn-pets':'panel-pets','btn-rebirth':'panel-rebirth','btn-cosmetics':'panel-cosmetics',
+  'btn-social':'panel-social','btn-backpack':'panel-backpack','btn-loadout':'panel-loadout',
+  'topProfileBtn':'panel-profile'
+};
+Object.entries(navMap).forEach(([b,p])=>{ const el=document.getElementById(b); if(el) el.addEventListener('click',()=>openPanel(p)); });
+document.querySelectorAll('.panel-x').forEach(x=>{ x.addEventListener('click',()=>{ document.getElementById(x.dataset.close)?.classList.remove('open'); }); });
+
+/* ── ITEM POPUP ───────────────────────────────── */
+const overlay=document.getElementById('overlay'), popup=document.getElementById('itemPopup'), popupTitle=document.getElementById('popupTitle');
+function openPopup(name){ popupTitle.textContent=name||'Unknown'; overlay.classList.add('show'); popup.classList.add('show'); }
+function closePopup(){ overlay.classList.remove('show'); popup.classList.remove('show'); }
+document.querySelectorAll('.clickable').forEach(el=>{ el.addEventListener('click',e=>{ e.stopPropagation(); openPopup(el.dataset.name); }); });
+document.getElementById('popupCloseBtn').addEventListener('click',closePopup);
+overlay.addEventListener('click',closePopup);
+
+/* ── SHOP TABS ────────────────────────────────── */
+const shopIds=['shop-cg','shop-cos','shop-eggs','shop-passes'];
+document.querySelectorAll('.shop-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.shop-tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    const tgt=tab.dataset.shop;
+    shopIds.forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display=(id===tgt)?'flex':'none'; });
+  });
+});
+
+/* ── COSMETICS TABS ───────────────────────────── */
+document.querySelectorAll('.cos-tb').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.cos-tb').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.cos-tc').forEach(c=>c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.cos)?.classList.add('active');
+  });
+});
+
+/* ── SETTINGS ─────────────────────────────────── */
+document.querySelectorAll('[data-tog]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const on=btn.classList.contains('on');
+    btn.classList.toggle('on',!on); btn.classList.toggle('off',on);
+    btn.textContent=on?'OFF':'ON';
+  });
+});
+document.getElementById('darkToggle').addEventListener('click',()=>{
+  const light=document.body.classList.toggle('light-mode');
+  const btn=document.getElementById('darkToggle');
+  btn.textContent=light?'🌙 Light':'☀️ Dark';
+  btn.classList.toggle('on',!light); btn.classList.toggle('off',light);
+});
+const sv={sfx:3,music:4};
+document.querySelectorAll('[data-dec],[data-inc]').forEach(btn=>{
+  const key=btn.dataset.dec||btn.dataset.inc, d=btn.hasAttribute('data-dec')?-1:1;
+  btn.addEventListener('click',()=>{ sv[key]=Math.max(1,Math.min(5,sv[key]+d)); document.getElementById(key+'-val').textContent=sv[key]+'/5'; });
+});
+
+/* ── SOCIAL ───────────────────────────────────── */
+const pSVG=`<img src="icons/Profile_Outline.png" alt="Player">`;
+const socData={
+  server:[
+    {nm:'BloxMaster99',  st:'In Dungeon', sc:'#16a34a', act:'PARTY'},
+    {nm:'RobloxianHero', st:'Lobby',      sc:'#d97706', act:'PARTY'},
+    {nm:'ShadowValkyrie',st:'In Dungeon', sc:'#16a34a', act:'PARTY'},
+  ],
+  friends:[
+    {nm:'NoobSlayer2026', st:'Playing DUNGEON//ZERO', sc:'#60a5fa',  act:'JOIN'},
+    {nm:'BuildermanFan',  st:'Offline',               sc:'#71717a',  act:'OFFLINE', dis:true},
+    {nm:'RobloxProGamer', st:'Playing Catalog Avatar', sc:'#60a5fa', act:'JOIN'},
+  ]
+};
+function renderSoc(list){
+  return list.map(p=>`<div class="soc-card">
+    <div class="soc-user"><div class="soc-av">${pSVG}</div><div><div class="soc-nm">${p.nm}</div><div class="soc-st" style="color:${p.sc}">${p.st}</div></div></div>
+    <button class="soc-act gpill" style="--pill-hi:${p.dis?'#52525b':'#3b82f6'};--pill-lo:${p.dis?'#27272a':'#1d4ed8'};--pill-str:${p.dis?'#1c1c1c':'#0f2040'};${p.dis?'opacity:.5;cursor:not-allowed;':''}" ${p.dis?'disabled':''}>${p.act}</button>
+  </div>`).join('');
+}
+const socList=document.getElementById('socialList');
+socList.innerHTML=renderSoc(socData.server);
+document.getElementById('socServer').addEventListener('click',()=>{
+  document.getElementById('socServer').classList.add('active'); document.getElementById('socFriends').classList.remove('active');
+  socList.innerHTML=renderSoc(socData.server);
+});
+document.getElementById('socFriends').addEventListener('click',()=>{
+  document.getElementById('socFriends').classList.add('active'); document.getElementById('socServer').classList.remove('active');
+  socList.innerHTML=renderSoc(socData.friends);
+});
+
+/* ── BACKPACK GRID ────────────────────────────── */
+const bpGrid=document.getElementById('bpGrid');
+for(let i=0;i<48;i++){
+  const d=document.createElement('div');
+  d.className='slot bp-slot'+(i<28?' clickable':'');
+  d.dataset.name=`Item ${i+1}`;
+  if(i<28){
+    d.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor" style="width:55%;height:55%;opacity:.35"><path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/></svg>`;
+    d.addEventListener('click',e=>{e.stopPropagation();openPopup(d.dataset.name);});
+  }
+  bpGrid.appendChild(d);
+}
+const fi=document.getElementById('forgeInp');
+for(let i=0;i<6;i++){ const d=document.createElement('div'); d.className='slot forge-sl'; fi.appendChild(d); }
+</script>
+</body>
+</html>
